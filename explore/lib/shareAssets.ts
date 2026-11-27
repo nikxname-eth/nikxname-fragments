@@ -2,6 +2,7 @@ import type { ExploreWork, SeriesId } from '../config/catalog';
 import { SERIES, getFragmentWorks, getWorksBySeries } from '../config/catalog';
 import { getAfbSpecialEditions } from './chainWorks';
 import { getEmbersWorks } from './embersWorks';
+import { hangFor } from './hang';
 import { catalogueThumbUrl } from './mediaUrl';
 
 export type ShareAsset = {
@@ -13,6 +14,10 @@ export type ShareAsset = {
   downloadUrl: string;
   downloadName: string;
   kind: 'video' | 'image';
+  /** Frame rate of the file, when it has been measured. */
+  fps?: number;
+  fullHd?: boolean;
+  hiRes?: boolean;
 };
 
 function filenameFromUrl(url: string, fallback: string): string {
@@ -65,9 +70,7 @@ function worksForShare(seriesId: SeriesId): ExploreWork[] {
   return getWorksBySeries(seriesId);
 }
 
-export function shareAssetForWork(work: ExploreWork): ShareAsset | null {
-  const picked = pickShareFile(work);
-  if (!picked) return null;
+function assetFromPick(work: ExploreWork, picked: { url: string; kind: 'video' | 'image' }): ShareAsset {
   const pad = work.pieceNumber != null ? String(work.pieceNumber).padStart(2, '0') : undefined;
   const slug = work.title.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '');
   const fallback =
@@ -86,7 +89,39 @@ export function shareAssetForWork(work: ExploreWork): ShareAsset | null {
     downloadUrl: picked.url,
     downloadName: filenameFromUrl(picked.url, fallback),
     kind: picked.kind,
+    fps: work.nativeFps,
   };
+}
+
+function isVideoWork(work: ExploreWork): boolean {
+  if (work.mediaType === 'video') return true;
+  return [work.mediaUrl, work.mediaUrlHi, work.mediaUrlMax].some((url) => Boolean(url && isVideoUrl(url)));
+}
+
+export function shareAssetForWork(work: ExploreWork): ShareAsset | null {
+  const picked = pickShareFile(work);
+  if (isVideoWork(work)) {
+    if (!picked || picked.kind !== 'video') return null;
+    return assetFromPick(work, picked);
+  }
+  const hang = hangFor(work);
+  if (hang) {
+    const thumb = work.coverUrl || work.originCoverUrl || hang.url1280;
+    const safeTitle = work.title.replace(/[\\/]/g, '-').trim() || work.id;
+    return {
+      id: work.id,
+      seriesId: work.seriesId,
+      seriesLabel: seriesLabel(work.seriesId),
+      label: work.title,
+      thumbUrl: catalogueThumbUrl(thumb, 420) || thumb,
+      downloadUrl: hang.url,
+      downloadName: `${safeTitle}.jpg`,
+      kind: 'image',
+      hiRes: true,
+    };
+  }
+  if (!picked) return null;
+  return assetFromPick(work, picked);
 }
 
 export function shareAssetsForSeries(seriesId: SeriesId): ShareAsset[] {

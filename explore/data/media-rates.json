@@ -1,0 +1,793 @@
+{
+  "version": 1,
+  "measuredAt": "2026-10-12T17:15:48.023Z",
+  "note": "Playback rate of the file Explore encodes. fps is the average frame rate, rounded to the nearest integer when it sits within a third of a frame.",
+  "items": [
+    {
+      "url": "https://arweave.net/P4pCs9-Ab0-3-UZeJpz9kCpwfjJ_KpAQYqdiys4ebjE",
+      "label": "the-void-11",
+      "fps": 29,
+      "seconds": 0.932
+    },
+    {
+      "url": "https://assets.nikxart.xyz/burntheroses/BurnTheRoses-1080P.mp4",
+      "label": "one-of-ones-3",
+      "fps": 11,
+      "seconds": 5.273
+    },
+    {
+      "url": "https://assets.nikxart.xyz/burntheroses/BurnTheRoses-4k.mp4",
+      "label": "one-of-ones-3 hi",
+      "fps": 11,
+      "seconds": 5.273
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-after-black-fhd.mp4",
+      "label": "ember after-black",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-afterburn-fhd.mp4",
+      "label": "ember afterburn",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-burnt-tangerine-fhd.mp4",
+      "label": "ember burnt-tangerine",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-cardinal-fhd.mp4",
+      "label": "ember cardinal",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-cloaked-burgandy-fhd.mp4",
+      "label": "ember cloaked-burgandy",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-coal-pink-fhd.mp4",
+      "label": "ember coal-pink",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-coral-veil-fhd.mp4",
+      "label": "ember coral-veil",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-corten-fhd.mp4",
+      "label": "ember corten",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-dusted-pink-fhd.mp4",
+      "label": "ember dusted-pink",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-garnet-fhd.mp4",
+      "label": "ember garnet",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-napalm-fhd.mp4",
+      "label": "ember napalm",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-oxide-fhd.mp4",
+      "label": "ember oxide",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-peach-ember-fhd.mp4",
+      "label": "ember peach-ember",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-porcelain-fhd.mp4",
+      "label": "ember porcelain",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-rosedust-fhd.mp4",
+      "label": "ember rosedust",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-shell-fhd.mp4",
+      "label": "ember shell",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-signal-fhd.mp4",
+      "label": "ember signal",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-spicy-apricot-fhd.mp4",
+      "label": "ember spicy-apricot",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-vermillion-fhd.mp4",
+      "label": "ember vermillion",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/embers-x-ray-fhd.mp4",
+      "label": "ember x-ray",
+      "fps": 24,
+      "seconds": 6.75
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/puzzling-eye-1080.mp4",
+      "label": "puzzling-eye hi",
+      "fps": 1,
+      "seconds": 7
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/puzzling-eye-720.mp4",
+      "label": "puzzling-eye",
+      "fps": 1,
+      "seconds": 7
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/puzzling-eye.gif",
+      "label": "puzzling-eye gif",
+      "fps": 1,
+      "seconds": 7
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/voices-devil-1080.mp4",
+      "label": "voices-devil",
+      "fps": 24,
+      "seconds": 6
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/voices-devil-2k.mp4",
+      "label": "voices-devil 2k",
+      "fps": 24,
+      "seconds": 6
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/voices-devil-4k.mp4",
+      "label": "voices-devil 4k",
+      "fps": 24,
+      "seconds": 6
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/voices-halo-1080.mp4",
+      "label": "voices-halo",
+      "fps": 24,
+      "seconds": 6
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/voices-halo-2k.mp4",
+      "label": "voices-halo 2k",
+      "fps": 24,
+      "seconds": 6
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/voices-halo-4k.mp4",
+      "label": "voices-halo 4k",
+      "fps": 24,
+      "seconds": 6
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/voices-pendant-1080.mp4",
+      "label": "voices-pendant",
+      "fps": 24,
+      "seconds": 6
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/voices-pendant-2k.mp4",
+      "label": "voices-pendant 2k",
+      "fps": 24,
+      "seconds": 6
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/a-familiar-burn/voices-pendant-4k.mp4",
+      "label": "voices-pendant 4k",
+      "fps": 24,
+      "seconds": 6
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/one-of-ones/one-of-ones-4-2k.mp4",
+      "label": "one-of-ones-4",
+      "fps": 24,
+      "seconds": 6.042
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/one-of-ones/one-of-ones-4-4k.mp4",
+      "label": "one-of-ones-4 hi",
+      "fps": 24,
+      "seconds": 6.042
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-10-4k.mp4",
+      "label": "the-void-10 hi",
+      "fps": 29,
+      "seconds": 0.966
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-10.mp4",
+      "label": "the-void-10",
+      "fps": 29,
+      "seconds": 0.966
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-68-4k.mp4",
+      "label": "the-void-68 hi",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-68.mp4",
+      "label": "the-void-68",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-69-4k.mp4",
+      "label": "the-void-69 hi",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-69.mp4",
+      "label": "the-void-69",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-70-4k.mp4",
+      "label": "the-void-70 hi",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-70.mp4",
+      "label": "the-void-70",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-71-4k.mp4",
+      "label": "the-void-71 hi",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-71.mp4",
+      "label": "the-void-71",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-72-4k.mp4",
+      "label": "the-void-72 hi",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-72.mp4",
+      "label": "the-void-72",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-73-4k.mp4",
+      "label": "the-void-73 hi",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/explore/media/the-void/the-void-73.mp4",
+      "label": "the-void-73",
+      "fps": 12,
+      "seconds": 21
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-01_4K.mp4",
+      "label": "fragment-1 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-01-1080p.mp4",
+      "label": "fragment-1",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-02_4K.mp4",
+      "label": "fragment-2 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-02-1080p.mp4",
+      "label": "fragment-2",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-03_1080p.mp4",
+      "label": "fragment-3",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-03_4K.mp4",
+      "label": "fragment-3 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-04_1080p.mp4",
+      "label": "fragment-4",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-04_4K.mp4",
+      "label": "fragment-4 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-05_1080p.mp4",
+      "label": "fragment-5",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-05_4K.mp4",
+      "label": "fragment-5 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-06_1080p.mp4",
+      "label": "fragment-6",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-06_4K.mp4",
+      "label": "fragment-6 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-07_1080P.mp4",
+      "label": "fragment-7",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-07_4K.mp4",
+      "label": "fragment-7 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-08_1080P.mp4",
+      "label": "fragment-8",
+      "fps": 30,
+      "seconds": 11.033
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-08_4K.mp4",
+      "label": "fragment-8 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-09_1080P.mp4",
+      "label": "fragment-9",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-09_4K.mp4",
+      "label": "fragment-9 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-10_1080P.mp4",
+      "label": "fragment-10",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-10_4K.mp4",
+      "label": "fragment-10 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-11_1080P.mp4",
+      "label": "fragment-11",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-11_4K.mp4",
+      "label": "fragment-11 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-12_1080P.mp4",
+      "label": "fragment-12",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-12_4K.mp4",
+      "label": "fragment-12 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-13_1080P.mp4",
+      "label": "fragment-13",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-13_4K.mp4",
+      "label": "fragment-13 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-14_1080P.mp4",
+      "label": "fragment-14",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-14_4K.mp4",
+      "label": "fragment-14 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-15_1080P.mp4",
+      "label": "fragment-15",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-15_4K.mp4",
+      "label": "fragment-15 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-16_1080P.mp4",
+      "label": "fragment-16",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-16_4K.mp4",
+      "label": "fragment-16 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-17_1080P.mp4",
+      "label": "fragment-17",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-17_4K.mp4",
+      "label": "fragment-17 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-18_1080P.mp4",
+      "label": "fragment-18",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-18_4K.mp4",
+      "label": "fragment-18 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-19_1080P.mp4",
+      "label": "fragment-19",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-19_4K.mp4",
+      "label": "fragment-19 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-20_1080P.mp4",
+      "label": "fragment-20",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-20_4K.mp4",
+      "label": "fragment-20 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-21_1080P.mp4",
+      "label": "fragment-21",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-21_4K.mp4",
+      "label": "fragment-21 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-22_1080P.mp4",
+      "label": "fragment-22",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-22_4K.mp4",
+      "label": "fragment-22 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-23_1080P.mp4",
+      "label": "fragment-23",
+      "fps": 30,
+      "seconds": 11.033
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-23_4K.mp4",
+      "label": "fragment-23 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-24_1080P.mp4",
+      "label": "fragment-24",
+      "fps": 30,
+      "seconds": 11.033
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-24_4K.mp4",
+      "label": "fragment-24 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-25_1080P.mp4",
+      "label": "fragment-25",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-25_4K.mp4",
+      "label": "fragment-25 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-26_1080P.mp4",
+      "label": "fragment-26",
+      "fps": 30,
+      "seconds": 11.033
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-26_4K.mp4",
+      "label": "fragment-26 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-27_1080P.mp4",
+      "label": "fragment-27",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragment-27_4K.mp4",
+      "label": "fragment-27 4k",
+      "fps": 30,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-01_Cover.gif",
+      "label": "fragment-1 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-02_Cover.gif",
+      "label": "fragment-2 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-03_Cover.gif",
+      "label": "fragment-3 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-04_Cover.gif",
+      "label": "fragment-4 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-05_Cover.gif",
+      "label": "fragment-5 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-06_Cover.gif",
+      "label": "fragment-6 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-07_Cover.gif",
+      "label": "fragment-7 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-08_Cover.gif",
+      "label": "fragment-8 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-09_Cover.gif",
+      "label": "fragment-9 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-10_Cover.gif",
+      "label": "fragment-10 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-11_Cover.gif",
+      "label": "fragment-11 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-12_Cover.gif",
+      "label": "fragment-12 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-13_Cover.gif",
+      "label": "fragment-13 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-14_Cover.gif",
+      "label": "fragment-14 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-15_Cover.gif",
+      "label": "fragment-15 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-16_Cover.gif",
+      "label": "fragment-16 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-17_Cover.gif",
+      "label": "fragment-17 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-18_Cover.gif",
+      "label": "fragment-18 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-19_Cover.gif",
+      "label": "fragment-19 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-20_Cover.gif",
+      "label": "fragment-20 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-21_Cover.gif",
+      "label": "fragment-21 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-22_Cover.gif",
+      "label": "fragment-22 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-23_Cover.gif",
+      "label": "fragment-23 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-24_Cover.gif",
+      "label": "fragment-24 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-25_Cover.gif",
+      "label": "fragment-25 cover",
+      "fps": 12.5,
+      "seconds": 11
+    },
+    {
+      "url": "https://assets.nikxart.xyz/Fragments/Fragment-26_Cover.gif",
+      "label": "fragment-26 cover",
+      "fps": 12.5,
+      "seconds": 11
+    }
+  ]
+}

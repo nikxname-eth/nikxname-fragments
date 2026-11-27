@@ -1,7 +1,9 @@
 /would-it /will-it 302
 /would-it/ /will-it 302
-/auction /on-the-block 302
-/auction/ /on-the-block 302
+/auction /marche 302
+/auction/ /marche 302
+/on-the-block /marche 302
+/on-the-block/ /marche 302
 /garden/0x* /garden 200
 /looking/0x* /looking 200
 /room/* /room 200
@@ -12,3 +14,6 @@
 /forher /for-her 302
 /foryou /for-you 302
 /oneofones /one-of-ones 302
+/side-notes /burnout 302
+/side-notes/ /burnout 302
+/side-notes/* /burnout 302

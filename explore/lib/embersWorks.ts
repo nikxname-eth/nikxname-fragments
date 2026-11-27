@@ -1,4 +1,6 @@
 import type { ExploreWork } from '../config/catalog';
+import { isWorkReleased } from './release';
+import { documentedFps } from './mediaRates';
 import { EMBERS, emberById } from '../config/embers';
 import { WOULD_IT_CONTRACT } from '../config/would-it';
 import embersJson from '../data/embers-tokens.json';
@@ -40,8 +42,14 @@ export function emberGivenName(name: string): string {
   return (parts[1] || parts[0]).trim();
 }
 
-export function getEmbersWorks(): ExploreWork[] {
-  return FILE.tokens.map((t, i) => {
+/** Palette names as they should read. The token snapshot keeps its own spelling. */
+export function displayPalette(palette: string): string {
+  if (palette === 'SIgnal') return 'Signal';
+  return palette;
+}
+
+export function getEmbersWorks(now = Date.now()): ExploreWork[] {
+  return FILE.tokens.map((t, i): ExploreWork => {
     const local = emberById(t.emberId) || EMBERS[i];
     const still = t.localPoster || `/embers/thumbs/${t.emberId}.webp` || t.image;
     const coverGif = t.localCover || `/embers/covers/${t.emberId}.gif`;
@@ -52,7 +60,7 @@ export function getEmbersWorks(): ExploreWork[] {
       id: `a-familiar-burn-${t.tokenId}`,
       seriesId: 'a-familiar-burn' as const,
       title: emberGivenName(t.name),
-      subtitle: t.palette || local?.name,
+      subtitle: (t.palette && displayPalette(t.palette)) || local?.name,
       kind: 'edition' as const,
       coverUrl: still,
       originCoverUrl: isVideo ? t.image : t.posterUrl || still,
@@ -60,7 +68,7 @@ export function getEmbersWorks(): ExploreWork[] {
       mediaUrl: video || t.media1080 || still,
       mediaUrlHi: video1080 || video || t.media1080 || still,
       mediaType: isVideo ? 'video' : 'image',
-      nativeFps: 24,
+      nativeFps: isVideo ? documentedFps(video1080 || video) ?? 24 : undefined,
       contractAddress: CONTRACT,
       tokenId: t.tokenId,
       openSeaUrl: `https://opensea.io/item/ethereum/${CONTRACT}/${t.tokenId}`,
@@ -70,13 +78,13 @@ export function getEmbersWorks(): ExploreWork[] {
       tags: ['embers'],
       blurb: isVideo
         ? t.palette
-          ? `Flutter Into The Embers · ${t.palette}. Hand painted, animated frame by frame at 24fps.`
+          ? `Flutter Into The Embers · ${displayPalette(t.palette)}. Hand painted, animated frame by frame at 24fps.`
           : 'Flutter Into The Embers. Hand painted, animated frame by frame at 24fps.'
         : t.palette
-          ? `Flutter Into The Embers · ${t.palette}. Hand painted still.`
+          ? `Flutter Into The Embers · ${displayPalette(t.palette)}. Hand painted still.`
           : 'Flutter Into The Embers. Hand painted still.',
     };
-  });
+  }).filter((work) => isWorkReleased(work.id, now));
 }
 
 export function matchEmberWork(name: string, tokenId?: string | number): ExploreWork | null {

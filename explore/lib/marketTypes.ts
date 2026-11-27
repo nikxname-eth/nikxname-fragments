@@ -61,6 +61,6 @@ export const defaultFlags = (): MarketFlags => ({
   publicOfferEnabled: false,
   note: '',
   updatedAt: '',
-  chainReady: ['ethereum'],
-  standardsReady: ['erc721'],
+  chainReady: ['ethereum', 'base'],
+  standardsReady: ['erc721', 'erc1155'],
 });

@@ -18,6 +18,7 @@ import {
   BLOCK_BLIP,
   BLOCK_REVEAL_AT,
   BLOCK_RESERVE_ETH,
+  BLOCK_MARKETPLACE,
   BLOCK_TREASURY,
   BLOCK_WORK_TITLE,
   blockManifoldItem,
@@ -26,7 +27,14 @@ import {
   blockStatusAt,
   blockStatusLabel,
 } from '../../config/on-the-block';
-import { formatEth, hexToWei, minNextWei } from '../../lib/blockAuction';
+import {
+  BLOCK_HIGH_BID_CALL,
+  activeBid,
+  auctionClosed,
+  formatEth,
+  hexToWei,
+  minNextWei,
+} from '../../lib/blockAuction';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -51,7 +59,24 @@ type LiveListing = {
   bidder: string | null;
   endsAt: string | null;
   bidCount: number;
+  finalized: boolean;
 };
+
+async function readChainBid() {
+  const res = await fetch('https://ethereum.publicnode.com', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'eth_call',
+      params: [{ to: BLOCK_MARKETPLACE, data: BLOCK_HIGH_BID_CALL }, 'latest'],
+    }),
+  });
+  if (!res.ok) return null;
+  const body = (await res.json()) as { result?: string };
+  return activeBid(body.result);
+}
 
 async function readListing(): Promise<LiveListing> {
   const empty: LiveListing = {
@@ -62,6 +87,7 @@ async function readListing(): Promise<LiveListing> {
     bidder: null,
     endsAt: null,
     bidCount: 0,
+    finalized: false,
   };
   try {
     const res = await fetch(
@@ -73,16 +99,24 @@ async function readListing(): Promise<LiveListing> {
       bidCount?: number;
       details?: { initialAmount?: { hex?: string }; endTime?: number; startTime?: number };
       bid?: { amount?: { hex?: string }; bidder?: string; timestamp?: number };
+      finalized?: boolean;
     }>;
     const row = rows?.find((r) => r.id === String(BLOCK_ONCHAIN_LISTING)) || rows?.[0];
     if (!row) return empty;
     const reserve = hexToWei(row.details?.initialAmount?.hex);
-    const current = hexToWei(row.bid?.amount?.hex);
-    const min = minNextWei(current, reserve, BLOCK_INCREMENT_BPS);
+    let current = hexToWei(row.bid?.amount?.hex);
     const stamp = row.bid?.timestamp || 0;
     const end = row.details?.endTime || 0;
     const endsAt = stamp > 0 && end > 1_000_000_000 ? new Date(end * 1000).toISOString() : null;
-    const bidder = row.bid?.bidder && row.bid.bidder.startsWith('0x') ? row.bid.bidder : null;
+    let bidder = row.bid?.bidder && row.bid.bidder.startsWith('0x') ? row.bid.bidder : null;
+    if (!bidder && current > 0n) {
+      const chain = await readChainBid();
+      if (chain) {
+        bidder = chain.bidder;
+        if (chain.amount > current) current = chain.amount;
+      }
+    }
+    const min = minNextWei(current, reserve, BLOCK_INCREMENT_BPS);
     return {
       currentBid: current > 0n ? `${formatEth(current)} ETH` : null,
       currentBidWei: current.toString(),
@@ -91,6 +125,7 @@ async function readListing(): Promise<LiveListing> {
       bidder,
       endsAt,
       bidCount: row.bidCount || (current > 0n ? 1 : 0),
+      finalized: row.finalized === true,
     };
   } catch {
     return empty;
@@ -98,13 +133,17 @@ async function readListing(): Promise<LiveListing> {
 }
 
 export const onRequestGet = async () => {
-  const status = blockStatusAt();
   const live = await readListing();
+  const base = blockStatusAt();
+  const closed = auctionClosed(Date.now(), live.endsAt, live.finalized) || base === 'settled';
+  const status = closed ? 'settled' : base;
+  const statusLabel = closed ? 'Auction' : blockStatusLabel(status);
   return json({
     ok: true,
     placeholder: BLOCK_PLACEHOLDER,
     status,
-    statusLabel: blockStatusLabel(status),
+    statusLabel,
+    finalized: live.finalized,
     title: BLOCK_WORK_TITLE,
     blip: BLOCK_BLIP,
     seriesId: BLOCK_SERIES,
@@ -131,7 +170,7 @@ export const onRequestGet = async () => {
     currentBidWei: live.currentBidWei,
     bidder: live.bidder,
     bidCount: live.bidCount,
-    winner: null as string | null,
+    winner: closed && live.bidder ? live.bidder : null,
     fulfillment: 'studio-transfer',
     panels: BLOCK_PANELS.map((p) => ({
       panel: p.panel,

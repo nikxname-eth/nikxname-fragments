@@ -1,62 +1,29 @@
 /**
  * GET /api/garden?wallet=0x…
- * Holdings across the six Nikxname contracts.
+ * Holdings across the Nikxname contracts in NIKX_CONTRACTS.
  *
  * A listing is not a transfer — listed works stay in the garden until they
- * sell. Raster `tokensOwned` (newest first) + Alchemy `totalCount` on the six
+ * sell. Raster `tokensOwned` (newest first) + Alchemy `totalCount` on the registered
  * contracts is the cheap pulse: polls skip a full walk unless a mint/sale
  * actually moved a token. Full walk is Alchemy (paginated, ETH + Base) union
  * Raster names/previews. Raster key: Pages secret RASTER_API_KEY.
  */
+
+import { isLocked } from '../_afterglow-lock';
+import { NIKX_CONTRACTS } from '../../lib/contracts';
+import { freshSoon, GARDEN_HOLD_PREFIX, soonKey, type SoonHold } from '../../lib/gardenSoon';
 
 type Kv = {
   get(key: string, options?: { cacheTtl?: number }): Promise<string | null>;
   put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
 };
 
-type Env = { RASTER_API_KEY?: string; GARDEN_EGG?: Kv };
+type Env = { RASTER_API_KEY?: string; GARDEN_EGG?: Kv; AFTERGLOW_NOW?: string };
 
-const HOLD_PREFIX = 'garden:hold:';
-const HOLD_TTL = 600;
+const HOLD_PREFIX = GARDEN_HOLD_PREFIX;
+const HOLD_TTL = 60;
 
-const CONTRACTS = [
-  {
-    seriesId: 'one-of-ones',
-    label: "Nikxname 1/1's",
-    address: '0x07f3bfe5ca8d84108df5c020f885d1d6bf40585e',
-    chain: 'ethereum',
-  },
-  {
-    seriesId: 'life-impressions',
-    label: 'Life Impressions',
-    address: '0xb00b42b5baa62f6ce800fb919b3d090b51c4463c',
-    chain: 'ethereum',
-  },
-  {
-    seriesId: 'for-you',
-    label: 'For You..',
-    address: '0x5174ed5f363ef4df2823f42be54de5fd61294e49',
-    chain: 'ethereum',
-  },
-  {
-    seriesId: 'for-her',
-    label: 'For Her..',
-    address: '0x9813ff20c99525922b3538fce8c2c9e5db93866c',
-    chain: 'base',
-  },
-  {
-    seriesId: 'the-void',
-    label: 'The Void',
-    address: '0xa4f73c689f977a27f7f99cd1cdc9054793554730',
-    chain: 'ethereum',
-  },
-  {
-    seriesId: 'a-familiar-burn',
-    label: 'A Familiar Burn',
-    address: '0x1641b09e11d19e6f6b9f80273158f9da28555593',
-    chain: 'ethereum',
-  },
-] as const;
+const CONTRACTS = NIKX_CONTRACTS;
 
 const BY_ADDR = new Map(CONTRACTS.map((c) => [c.address.toLowerCase(), c]));
 
@@ -144,10 +111,13 @@ export const onRequestGet = async (context: {
 
   const rasterKey = context.env.RASTER_API_KEY;
   let pulse: string | null = null;
+  const soon = kv ? await readSoon(kv, wallet) : [];
+
   if (cached?.payload?.ok) {
     pulse = await holdingsPulse(wallet, rasterKey);
     if (pulse === cached.pulse) {
-      return json({ ...cached.payload, source: `${cached.payload.source}+cache` });
+      const mixed = mixSoon({ ...cached.payload, source: `${cached.payload.source}+cache` }, soon);
+      return json(presentGarden(mixed, context.env));
     }
   }
 
@@ -159,7 +129,7 @@ export const onRequestGet = async (context: {
   const raster = rasterResult.status === 'fulfilled' ? rasterResult.value : [];
   const alchemy = alchemyResult.status === 'fulfilled' ? alchemyResult.value : [];
 
-  if (!raster.length && !alchemy.length) {
+  if (!raster.length && !alchemy.length && !soon.length) {
     return json({ ok: false, error: 'lookup_failed', wallet }, 502);
   }
 
@@ -198,8 +168,71 @@ export const onRequestGet = async (context: {
     else await write;
   }
 
-  return json(payload);
-};
+  return json(presentGarden(mixSoon(payload, soon), context.env));
+}
+
+/** The stored payload stays complete. Token 2 leaves only the response, and only while locked. */
+function presentGarden(payload: GardenPayload, env: Env): GardenPayload {
+  if (!isLocked(env)) return payload;
+  let removed = 0;
+  const beds = payload.beds
+    .map((bed) => {
+      if (bed.seriesId !== 'side-notes') return bed;
+      const tokens = bed.tokens.filter((token) => {
+        if (token.tokenId !== '2') return true;
+        removed += 1;
+        return false;
+      });
+      return { ...bed, tokens };
+    })
+    .filter((bed) => bed.tokens.length > 0);
+  if (!removed) return payload;
+  return { ...payload, total: Math.max(0, payload.total - removed), beds };
+}
+
+async function readSoon(kv: Kv, wallet: string): Promise<SoonHold[]> {
+  try {
+    const raw = await kv.get(soonKey(wallet));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as SoonHold[];
+    return Array.isArray(parsed) ? freshSoon(parsed) : [];
+  } catch {
+    return [];
+  }
+}
+
+function mixSoon(payload: GardenPayload, soon: SoonHold[]): GardenPayload {
+  const live = new Set<string>();
+  for (const bed of payload.beds) {
+    for (const token of bed.tokens) live.add(tokenKey(token.contract, token.tokenId));
+  }
+  const extra = soon.filter((row) => !live.has(tokenKey(row.contract, row.tokenId)));
+  if (!extra.length) return payload;
+  const beds = CONTRACTS.map((c) => {
+    const existing = payload.beds.find((bed) => bed.seriesId === c.seriesId);
+    const added = extra
+      .filter((row) => row.seriesId === c.seriesId)
+      .map((row) => ({
+        seriesId: row.seriesId,
+        collection: row.collection || c.label,
+        contract: row.contract,
+        chain: row.chain || c.chain,
+        tokenId: row.tokenId,
+        name: row.name || `${c.label} #${row.tokenId}`,
+        quantity: 1,
+      }));
+    const tokens = [...(existing?.tokens || []), ...added].sort(
+      (a, b) => Number(a.tokenId) - Number(b.tokenId),
+    );
+    return { seriesId: c.seriesId, label: c.label, tokens };
+  }).filter((bed) => bed.tokens.length > 0);
+  return {
+    ...payload,
+    source: payload.source.includes('soon') ? payload.source : `${payload.source}+soon`,
+    total: beds.reduce((sum, bed) => sum + bed.tokens.length, 0),
+    beds,
+  };
+}
 
 function mergeHoldings(alchemy: GardenToken[], raster: GardenToken[]): GardenToken[] {
   const map = new Map<string, GardenToken>();
@@ -310,7 +343,7 @@ function findByAddr(address: string | undefined) {
 }
 
 /** Cheap ownership cursor: listings do not change this; sales and mints do. */
-async function holdingsPulse(wallet: string, rasterKey: string | undefined): Promise<string> {
+export async function holdingsPulse(wallet: string, rasterKey: string | undefined): Promise<string> {
   const eth = CONTRACTS.filter((c) => c.chain === 'ethereum').map((c) => c.address);
   const base = CONTRACTS.filter((c) => c.chain === 'base').map((c) => c.address);
   const [ethCount, baseCount, rasterHead] = await Promise.all([

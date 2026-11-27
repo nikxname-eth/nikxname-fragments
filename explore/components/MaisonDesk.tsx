@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { atelierAuthHeaders } from '../lib/atelierAuth';
+import { useAfterglowUnlocked, useReleaseTick } from '../lib/afterglowLock';
 import { exploreCatalogue } from '../lib/gardenWorks';
 import { createBlock, MAISON_REGISTRY, maisonKind } from '../lib/maison/registry';
 import { cleanSlug, emptyPage, newGuestKey } from '../lib/maison/schema';
@@ -24,7 +25,9 @@ function lookingUrl(wallet: string) {
 }
 
 export function MaisonDesk({ wallet, signature }: Props) {
-  const catalog = useMemo(() => exploreCatalogue(), []);
+  const afterglowOpen = useAfterglowUnlocked();
+  const releaseTick = useReleaseTick();
+  const catalog = useMemo(() => exploreCatalogue(), [afterglowOpen, releaseTick]);
   const [pages, setPages] = useState<MaisonIndexItem[]>([]);
   const [page, setPage] = useState<MaisonPage | null>(null);
   const [selected, setSelected] = useState<string | null>(null);

@@ -1,0 +1,41 @@
+{
+  "seriesId": "side-notes",
+  "label": "Side Notes",
+  "contract": "0x42db40afb8ec151a053d304a433b0da99d932786",
+  "standard": "erc1155",
+  "chain": "ethereum",
+  "name": "Side Notes by Nikxname",
+  "symbol": "SNBN",
+  "chainId": 1,
+  "openSeaSlug": "ethereum",
+  "fetchedAt": "2026-10-29T19:00:00.000Z",
+  "count": 2,
+  "tokens": [
+    {
+      "tokenId": 1,
+      "name": "Burnout",
+      "description": "Even the MUSE needs a break..",
+      "image": "https://arweave.net/PKkXNWVMu8lKBpBCKn3xVShAikbHV1Ahclq-2wvAoRc",
+      "mediaUrl": "https://arweave.net/PKkXNWVMu8lKBpBCKn3xVShAikbHV1Ahclq-2wvAoRc",
+      "mediaType": "image",
+      "tokenUri": "https://arweave.net/53lhmRt4SNP1k-yr_-BQ3VnXm-gWrAOZ5LQ9LVOUXdA",
+      "manifoldUrl": "https://manifold.xyz/@nikxnames-art/id/3488583920",
+      "editionCount": 1,
+      "attributes": [
+        { "trait_type": "Artist", "value": "Nikxname" },
+        { "trait_type": "Format", "value": "Open edition, limited time" }
+      ]
+    },
+    {
+      "tokenId": 2,
+      "name": "Afterglow",
+      "description": "Unbothered.\nMoisturized.\nStarry-eyed.\nWatched it all burn.. kicked back, mesmerized under the swirl of a starry night.",
+      "image": "/afterglow/afterglow-1600.jpg",
+      "mediaUrl": "/afterglow/afterglow-8888.jpg?v=92",
+      "mediaType": "image",
+      "manifoldUrl": "https://manifold.xyz/@nikxnames-art/id/3458058480",
+      "editionCount": 1,
+      "attributes": []
+    }
+  ]
+}

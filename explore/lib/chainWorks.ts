@@ -1,6 +1,9 @@
 import type { ExploreWork, SeriesId } from '../config/catalog';
 import { claimedEditionCount } from '../config/editionClaimed';
+import { afterglowIsOpen } from './afterglowGate';
+import { isWorkReleased } from './release';
 import { resolveCatalogueCover } from './previews';
+import { documentedFps } from './mediaRates';
 import { getVoicesWorks } from './voicesWorks';
 
 export type ChainToken = {
@@ -41,6 +44,7 @@ import forYouJson from '../data/collections/for-you.json';
 import forHerJson from '../data/collections/for-her.json';
 import oneOfOnesJson from '../data/collections/one-of-ones.json';
 import afbJson from '../data/collections/a-familiar-burn.json';
+import sideNotesJson from '../data/collections/side-notes.json';
 
 /** Optional R2 rehosts for Theatre (esp. video 1/1s) */
 import mediaCacheJson from '../data/media-cache.json';
@@ -51,6 +55,7 @@ const STATIC_BY_SERIES: Record<string, ChainCollectionJson> = {
   'for-you': forYouJson as ChainCollectionJson,
   'for-her': forHerJson as ChainCollectionJson,
   'one-of-ones': oneOfOnesJson as ChainCollectionJson,
+  'side-notes': sideNotesJson as ChainCollectionJson,
 };
 
 type MediaCacheEntry = {
@@ -61,6 +66,7 @@ type MediaCacheEntry = {
   mediaUrlMax?: string;
   mediaType?: 'image' | 'video';
   posterUrl?: string;
+  coverUrl?: string;
 };
 
 const MEDIA_CACHE: MediaCacheEntry[] = Array.isArray((mediaCacheJson as { items?: MediaCacheEntry[] }).items)
@@ -88,6 +94,12 @@ function subgroupSortKey(g: VoidSubgroup): number {
   if (g === 'artwork') return 0;
   if (g === 'flutter-editions') return 1;
   return 2;
+}
+
+/** EtherRose alts read with a hyphen and single spaces. Token JSON stays as stored. */
+function displayWorkTitle(name: string): string {
+  if (!/etherrose/i.test(name)) return name;
+  return name.replace(/\s*[—–-]\s*/g, ' - ').replace(/\s{2,}/g, ' ').trim();
 }
 
 /** Strip "#1/9" style suffixes so numbered edition tokens group as one work. */
@@ -199,9 +211,11 @@ export function chainTokensToWorks(collection: ChainCollectionJson): ExploreWork
     return {
       id: workId,
       seriesId,
-      title: t.name,
+      title: displayWorkTitle(t.name),
       kind: 'edition' as const,
-      coverUrl: gifCover ? originCover : resolveCatalogueCover(seriesId, workId, originCover),
+      coverUrl:
+        cached?.coverUrl ||
+        (gifCover ? originCover : resolveCatalogueCover(seriesId, workId, originCover)),
       originCoverUrl: originCover,
       mediaUrl,
       mediaUrlHi,
@@ -224,19 +238,24 @@ export function chainTokensToWorks(collection: ChainCollectionJson): ExploreWork
       openSeaUrl: `${openSeaBase}/${t.tokenId}`,
       editionCount,
       voidSubgroup: voidGroup,
+      nativeFps: mediaType === 'video' ? documentedFps(mediaUrl) : undefined,
     };
   });
 }
 
-export function getChainWorksForSeries(seriesId: string): ExploreWork[] {
+export function getChainWorksForSeries(seriesId: string, now = Date.now()): ExploreWork[] {
   const col = getChainCollection(seriesId);
   if (!col) return [];
   let works = chainTokensToWorks(col);
+  if (seriesId === 'side-notes' && !afterglowIsOpen()) {
+    works = works.filter((work) => work.tokenId !== 2);
+  }
   if (seriesId === 'one-of-ones') {
-    const voices = getVoicesWorks();
+    const voices = getVoicesWorks(now);
     const ids = new Set(voices.map((w) => w.id));
     works = [...works.filter((w) => !ids.has(w.id)), ...voices];
   }
+  works = works.filter((work) => isWorkReleased(work.id, now));
 
   if (seriesId === 'the-void') {
     return works.sort((a, b) => {
@@ -272,14 +291,14 @@ const PUZZLING_EYE_HD =
 /**
  * Pre-fragment AFB edition (Puzzling Eye, 9). Shown under the 27-fragment grid.
  */
-export function getAfbSpecialEditions(): ExploreWork[] {
+export function getAfbSpecialEditions(now = Date.now()): ExploreWork[] {
   const raw = (afbJson as ChainCollectionJson).tokens.filter((t) =>
     /^puzzling eye/i.test(t.name),
   );
   if (!raw.length) return [];
   const [t] = collapseByEdition(raw);
   const editionCount = claimedEditionCount('a-familiar-burn', 'Puzzling Eye', t.editionCount ?? raw.length);
-  return [
+  const works: ExploreWork[] = [
     {
       id: 'a-familiar-burn-puzzling-eye',
       seriesId: 'a-familiar-burn',
@@ -297,6 +316,8 @@ export function getAfbSpecialEditions(): ExploreWork[] {
       sort: 0,
       tags: ['portrait'],
       blurb: 'The first edition of A Familiar Burn — nine animated eyes, before the fragments.',
+      nativeFps: documentedFps(PUZZLING_EYE_HD) ?? documentedFps(PUZZLING_EYE_VIDEO),
     },
   ];
+  return works.filter((work) => isWorkReleased(work.id, now));
 }

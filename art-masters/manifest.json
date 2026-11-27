@@ -1,0 +1,1615 @@
+[
+  {
+    "workId": "blossom-canvas-still",
+    "slug": "blossom-fragments-still",
+    "title": "Blossom Fragments · Still",
+    "seriesId": "a-familiar-burn",
+    "tokenId": null,
+    "contract": null
+  },
+  {
+    "workId": "blossom-canvas-animated",
+    "slug": "blossom-fragments-animated",
+    "title": "Blossom Fragments · Animated",
+    "seriesId": "a-familiar-burn",
+    "tokenId": null,
+    "contract": null
+  },
+  {
+    "workId": "a-familiar-burn-puzzling-eye",
+    "slug": "puzzling-eye",
+    "title": "Puzzling Eye",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 1,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "fragment-1",
+    "slug": "fragment-01",
+    "title": "Fragment I",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 6,
+    "contract": null
+  },
+  {
+    "workId": "fragment-2",
+    "slug": "fragment-02",
+    "title": "Fragment II",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 64,
+    "contract": null
+  },
+  {
+    "workId": "fragment-3",
+    "slug": "fragment-03",
+    "title": "Fragment III",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 115,
+    "contract": null
+  },
+  {
+    "workId": "fragment-4",
+    "slug": "fragment-04",
+    "title": "Fragment IV",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 167,
+    "contract": null
+  },
+  {
+    "workId": "fragment-5",
+    "slug": "fragment-05",
+    "title": "Fragment V",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 223,
+    "contract": null
+  },
+  {
+    "workId": "fragment-6",
+    "slug": "fragment-06",
+    "title": "Fragment VI",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 248,
+    "contract": null
+  },
+  {
+    "workId": "fragment-7",
+    "slug": "fragment-07",
+    "title": "Fragment VII",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 275,
+    "contract": null
+  },
+  {
+    "workId": "fragment-8",
+    "slug": "fragment-08",
+    "title": "Fragment VIII",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 300,
+    "contract": null
+  },
+  {
+    "workId": "fragment-9",
+    "slug": "fragment-09",
+    "title": "Fragment IX",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 324,
+    "contract": null
+  },
+  {
+    "workId": "fragment-10",
+    "slug": "fragment-10",
+    "title": "Fragment X",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 348,
+    "contract": null
+  },
+  {
+    "workId": "fragment-11",
+    "slug": "fragment-11",
+    "title": "Fragment XI",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 372,
+    "contract": null
+  },
+  {
+    "workId": "fragment-12",
+    "slug": "fragment-12",
+    "title": "Fragment XII",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 396,
+    "contract": null
+  },
+  {
+    "workId": "fragment-13",
+    "slug": "fragment-13",
+    "title": "Fragment XIII",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 420,
+    "contract": null
+  },
+  {
+    "workId": "fragment-14",
+    "slug": "fragment-14",
+    "title": "Fragment XIV",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 444,
+    "contract": null
+  },
+  {
+    "workId": "fragment-15",
+    "slug": "fragment-15",
+    "title": "Fragment XV",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 469,
+    "contract": null
+  },
+  {
+    "workId": "fragment-16",
+    "slug": "fragment-16",
+    "title": "Fragment XVI",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 493,
+    "contract": null
+  },
+  {
+    "workId": "fragment-17",
+    "slug": "fragment-17",
+    "title": "Fragment XVII",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 518,
+    "contract": null
+  },
+  {
+    "workId": "fragment-18",
+    "slug": "fragment-18",
+    "title": "Fragment XVIII",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 543,
+    "contract": null
+  },
+  {
+    "workId": "fragment-19",
+    "slug": "fragment-19",
+    "title": "Fragment XIX",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 567,
+    "contract": null
+  },
+  {
+    "workId": "fragment-20",
+    "slug": "fragment-20",
+    "title": "Fragment XX",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 591,
+    "contract": null
+  },
+  {
+    "workId": "fragment-21",
+    "slug": "fragment-21",
+    "title": "Fragment XXI",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 616,
+    "contract": null
+  },
+  {
+    "workId": "fragment-22",
+    "slug": "fragment-22",
+    "title": "Fragment XXII",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 641,
+    "contract": null
+  },
+  {
+    "workId": "fragment-23",
+    "slug": "fragment-23",
+    "title": "Fragment XXIII",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 665,
+    "contract": null
+  },
+  {
+    "workId": "fragment-24",
+    "slug": "fragment-24",
+    "title": "Fragment XXIV",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 689,
+    "contract": null
+  },
+  {
+    "workId": "fragment-25",
+    "slug": "fragment-25",
+    "title": "Fragment XXV",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 713,
+    "contract": null
+  },
+  {
+    "workId": "fragment-26",
+    "slug": "fragment-26",
+    "title": "Fragment XXVI",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 738,
+    "contract": null
+  },
+  {
+    "workId": "fragment-27",
+    "slug": "fragment-27",
+    "title": "Fragment XXVII",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 763,
+    "contract": null
+  },
+  {
+    "workId": "the-void-1",
+    "slug": "into-the-void",
+    "title": "Into The Void",
+    "seriesId": "the-void",
+    "tokenId": 1,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-2",
+    "slug": "infinite-veil",
+    "title": "Infinite Veil",
+    "seriesId": "the-void",
+    "tokenId": 2,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-3",
+    "slug": "pause",
+    "title": "Pause..",
+    "seriesId": "the-void",
+    "tokenId": 3,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-4",
+    "slug": "fading-whispers",
+    "title": "Fading Whispers",
+    "seriesId": "the-void",
+    "tokenId": 4,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-5",
+    "slug": "eternal-bloom",
+    "title": "Eternal Bloom",
+    "seriesId": "the-void",
+    "tokenId": 5,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-6",
+    "slug": "fading-to-darkness",
+    "title": "Fading To Darkness",
+    "seriesId": "the-void",
+    "tokenId": 6,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-7",
+    "slug": "all-the-blues",
+    "title": "All The Blues",
+    "seriesId": "the-void",
+    "tokenId": 7,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-8",
+    "slug": "window-of-promise",
+    "title": "Window Of Promise",
+    "seriesId": "the-void",
+    "tokenId": 8,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-9",
+    "slug": "breaking-tide",
+    "title": "Breaking Tide",
+    "seriesId": "the-void",
+    "tokenId": 9,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-14",
+    "slug": "silent-horizon",
+    "title": "Silent Horizon",
+    "seriesId": "the-void",
+    "tokenId": 14,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-15",
+    "slug": "swirling-tide",
+    "title": "Swirling Tide",
+    "seriesId": "the-void",
+    "tokenId": 15,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-16",
+    "slug": "echoes-of-light",
+    "title": "Echoes Of Light",
+    "seriesId": "the-void",
+    "tokenId": 16,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-17",
+    "slug": "wandering-waters",
+    "title": "Wandering Waters",
+    "seriesId": "the-void",
+    "tokenId": 17,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-18",
+    "slug": "whispers-unseen",
+    "title": "Whispers Unseen",
+    "seriesId": "the-void",
+    "tokenId": 18,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-19",
+    "slug": "now",
+    "title": "& Now",
+    "seriesId": "the-void",
+    "tokenId": 19,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-20",
+    "slug": "beyond-the-trees",
+    "title": "Beyond The Trees",
+    "seriesId": "the-void",
+    "tokenId": 20,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-24",
+    "slug": "drifting-dreams",
+    "title": "Drifting Dreams",
+    "seriesId": "the-void",
+    "tokenId": 24,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-25",
+    "slug": "sky-s-window",
+    "title": "Sky's Window",
+    "seriesId": "the-void",
+    "tokenId": 25,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-26",
+    "slug": "white-sheep",
+    "title": "White Sheep",
+    "seriesId": "the-void",
+    "tokenId": 26,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-27",
+    "slug": "looping-breath",
+    "title": "Looping Breath",
+    "seriesId": "the-void",
+    "tokenId": 27,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-28",
+    "slug": "view-to-infinity",
+    "title": "View To Infinity",
+    "seriesId": "the-void",
+    "tokenId": 28,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-29",
+    "slug": "into-the-deep-end",
+    "title": "Into The Deep End",
+    "seriesId": "the-void",
+    "tokenId": 29,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-30",
+    "slug": "drift",
+    "title": "Drift..",
+    "seriesId": "the-void",
+    "tokenId": 30,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-31",
+    "slug": "glowing-still",
+    "title": "Glowing Still",
+    "seriesId": "the-void",
+    "tokenId": 31,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-32",
+    "slug": "wave-of-life",
+    "title": "Wave Of Life",
+    "seriesId": "the-void",
+    "tokenId": 32,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-34",
+    "slug": "cosmic-vision",
+    "title": "Cosmic Vision",
+    "seriesId": "the-void",
+    "tokenId": 34,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-35",
+    "slug": "fresh-air",
+    "title": "Fresh Air",
+    "seriesId": "the-void",
+    "tokenId": 35,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-36",
+    "slug": "splash",
+    "title": "Splash",
+    "seriesId": "the-void",
+    "tokenId": 36,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-37",
+    "slug": "in-the-clouds",
+    "title": "In The Clouds",
+    "seriesId": "the-void",
+    "tokenId": 37,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-38",
+    "slug": "world-clock",
+    "title": "World Clock",
+    "seriesId": "the-void",
+    "tokenId": 38,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-39",
+    "slug": "another-brick",
+    "title": "Another Brick",
+    "seriesId": "the-void",
+    "tokenId": 39,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-40",
+    "slug": "odds-or-moon",
+    "title": "Odds or Moon?",
+    "seriesId": "the-void",
+    "tokenId": 40,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-41",
+    "slug": "fractured",
+    "title": "Fractured",
+    "seriesId": "the-void",
+    "tokenId": 41,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-42",
+    "slug": "stage-left",
+    "title": "Stage Left",
+    "seriesId": "the-void",
+    "tokenId": 42,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-43",
+    "slug": "source-reflect",
+    "title": "Source & Reflect",
+    "seriesId": "the-void",
+    "tokenId": 43,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-44",
+    "slug": "de-void",
+    "title": "de-VOID",
+    "seriesId": "the-void",
+    "tokenId": 44,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-45",
+    "slug": "all-falls",
+    "title": "All Falls",
+    "seriesId": "the-void",
+    "tokenId": 45,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-46",
+    "slug": "flooded",
+    "title": "Flooded",
+    "seriesId": "the-void",
+    "tokenId": 46,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-47",
+    "slug": "worldview",
+    "title": "Worldview",
+    "seriesId": "the-void",
+    "tokenId": 47,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-48",
+    "slug": "homes-echo",
+    "title": "Homes Echo",
+    "seriesId": "the-void",
+    "tokenId": 48,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-49",
+    "slug": "sources-edge",
+    "title": "Sources Edge",
+    "seriesId": "the-void",
+    "tokenId": 49,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-50",
+    "slug": "clouded-veil",
+    "title": "Clouded Veil",
+    "seriesId": "the-void",
+    "tokenId": 50,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-51",
+    "slug": "wave",
+    "title": "Wave",
+    "seriesId": "the-void",
+    "tokenId": 51,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-56",
+    "slug": "into-the-abyss",
+    "title": "Into The Abyss",
+    "seriesId": "the-void",
+    "tokenId": 56,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-10",
+    "slug": "flutter-into-the-void",
+    "title": "Flutter Into The Void",
+    "seriesId": "the-void",
+    "tokenId": 10,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-68",
+    "slug": "guardian-dawn-cipher",
+    "title": "GUARDIAN | Dawn Cipher",
+    "seriesId": "the-void",
+    "tokenId": 68,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-69",
+    "slug": "guardian-ivory-mist",
+    "title": "GUARDIAN | Ivory Mist",
+    "seriesId": "the-void",
+    "tokenId": 69,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-70",
+    "slug": "guardian-midnight-observer",
+    "title": "GUARDIAN | Midnight Observer",
+    "seriesId": "the-void",
+    "tokenId": 70,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-71",
+    "slug": "guardian-nocturnal-bloom",
+    "title": "GUARDIAN | Nocturnal Bloom",
+    "seriesId": "the-void",
+    "tokenId": 71,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-72",
+    "slug": "guardian-aurum-vision",
+    "title": "GUARDIAN | Aurum Vision",
+    "seriesId": "the-void",
+    "tokenId": 72,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "the-void-73",
+    "slug": "guardian-sapphire-remnant",
+    "title": "GUARDIAN | Sapphire Remnant",
+    "seriesId": "the-void",
+    "tokenId": 73,
+    "contract": "0xa4f73c689f977a27f7f99cd1cdc9054793554730"
+  },
+  {
+    "workId": "life-impressions-1",
+    "slug": "life-impression-01",
+    "title": "Life Impression 01",
+    "seriesId": "life-impressions",
+    "tokenId": 1,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-2",
+    "slug": "life-impression-02",
+    "title": "Life Impression 02",
+    "seriesId": "life-impressions",
+    "tokenId": 2,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-3",
+    "slug": "life-impression-03",
+    "title": "Life Impression 03",
+    "seriesId": "life-impressions",
+    "tokenId": 3,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-4",
+    "slug": "life-impression-04",
+    "title": "Life Impression 04",
+    "seriesId": "life-impressions",
+    "tokenId": 4,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-5",
+    "slug": "life-impression-05",
+    "title": "Life Impression 05",
+    "seriesId": "life-impressions",
+    "tokenId": 5,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-6",
+    "slug": "life-impression-06",
+    "title": "Life Impression 06",
+    "seriesId": "life-impressions",
+    "tokenId": 6,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-7",
+    "slug": "life-impression-07",
+    "title": "Life Impression 07",
+    "seriesId": "life-impressions",
+    "tokenId": 7,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-8",
+    "slug": "life-impression-08",
+    "title": "Life Impression 08",
+    "seriesId": "life-impressions",
+    "tokenId": 8,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-9",
+    "slug": "life-impression-09",
+    "title": "Life Impression 09",
+    "seriesId": "life-impressions",
+    "tokenId": 9,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-10",
+    "slug": "life-impression-10",
+    "title": "Life Impression 10",
+    "seriesId": "life-impressions",
+    "tokenId": 10,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-11",
+    "slug": "life-impression-11",
+    "title": "Life Impression 11",
+    "seriesId": "life-impressions",
+    "tokenId": 11,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-12",
+    "slug": "life-impression-12",
+    "title": "Life Impression 12",
+    "seriesId": "life-impressions",
+    "tokenId": 12,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-13",
+    "slug": "life-impression-13",
+    "title": "Life Impression 13",
+    "seriesId": "life-impressions",
+    "tokenId": 13,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-14",
+    "slug": "life-impression-14",
+    "title": "Life Impression 14",
+    "seriesId": "life-impressions",
+    "tokenId": 14,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-15",
+    "slug": "life-impression-15",
+    "title": "Life Impression 15",
+    "seriesId": "life-impressions",
+    "tokenId": 15,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-16",
+    "slug": "life-impression-16",
+    "title": "Life Impression 16",
+    "seriesId": "life-impressions",
+    "tokenId": 16,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-17",
+    "slug": "life-impression-17",
+    "title": "Life Impression 17",
+    "seriesId": "life-impressions",
+    "tokenId": 17,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-18",
+    "slug": "life-impression-18",
+    "title": "Life Impression 18",
+    "seriesId": "life-impressions",
+    "tokenId": 18,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-19",
+    "slug": "life-impression-19",
+    "title": "Life Impression 19",
+    "seriesId": "life-impressions",
+    "tokenId": 19,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-20",
+    "slug": "life-impression-20",
+    "title": "Life Impression 20",
+    "seriesId": "life-impressions",
+    "tokenId": 20,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-21",
+    "slug": "life-impression-21",
+    "title": "Life Impression 21",
+    "seriesId": "life-impressions",
+    "tokenId": 21,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-22",
+    "slug": "life-impression-22",
+    "title": "Life Impression 22",
+    "seriesId": "life-impressions",
+    "tokenId": 22,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-23",
+    "slug": "life-impression-23",
+    "title": "Life Impression 23",
+    "seriesId": "life-impressions",
+    "tokenId": 23,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-24",
+    "slug": "life-impression-24",
+    "title": "Life Impression 24",
+    "seriesId": "life-impressions",
+    "tokenId": 24,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-25",
+    "slug": "life-impression-25",
+    "title": "Life Impression 25",
+    "seriesId": "life-impressions",
+    "tokenId": 25,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-26",
+    "slug": "life-impression-26",
+    "title": "Life Impression 26",
+    "seriesId": "life-impressions",
+    "tokenId": 26,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-27",
+    "slug": "life-impression-27",
+    "title": "Life Impression 27",
+    "seriesId": "life-impressions",
+    "tokenId": 27,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-28",
+    "slug": "life-impression-28",
+    "title": "Life Impression 28",
+    "seriesId": "life-impressions",
+    "tokenId": 28,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-29",
+    "slug": "life-impression-29",
+    "title": "Life Impression 29",
+    "seriesId": "life-impressions",
+    "tokenId": 29,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-30",
+    "slug": "life-impression-30",
+    "title": "Life Impression 30",
+    "seriesId": "life-impressions",
+    "tokenId": 30,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-31",
+    "slug": "life-impression-31",
+    "title": "Life Impression 31",
+    "seriesId": "life-impressions",
+    "tokenId": 31,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-32",
+    "slug": "life-impression-32",
+    "title": "Life Impression 32",
+    "seriesId": "life-impressions",
+    "tokenId": 32,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-33",
+    "slug": "life-impression-33",
+    "title": "Life Impression 33",
+    "seriesId": "life-impressions",
+    "tokenId": 33,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-34",
+    "slug": "life-impression-34",
+    "title": "Life Impression 34",
+    "seriesId": "life-impressions",
+    "tokenId": 34,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-35",
+    "slug": "life-impression-35",
+    "title": "Life Impression 35",
+    "seriesId": "life-impressions",
+    "tokenId": 35,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-36",
+    "slug": "life-impression-36",
+    "title": "Life Impression 36",
+    "seriesId": "life-impressions",
+    "tokenId": 36,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-37",
+    "slug": "life-impression-37",
+    "title": "Life Impression 37",
+    "seriesId": "life-impressions",
+    "tokenId": 37,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-38",
+    "slug": "life-impression-38",
+    "title": "Life Impression 38",
+    "seriesId": "life-impressions",
+    "tokenId": 38,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-39",
+    "slug": "life-impression-39",
+    "title": "Life Impression 39",
+    "seriesId": "life-impressions",
+    "tokenId": 39,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-40",
+    "slug": "life-impression-40",
+    "title": "Life Impression 40",
+    "seriesId": "life-impressions",
+    "tokenId": 40,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-41",
+    "slug": "life-impression-41",
+    "title": "Life Impression 41",
+    "seriesId": "life-impressions",
+    "tokenId": 41,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-42",
+    "slug": "life-impression-42",
+    "title": "Life Impression 42",
+    "seriesId": "life-impressions",
+    "tokenId": 42,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-43",
+    "slug": "life-impression-43",
+    "title": "Life Impression 43",
+    "seriesId": "life-impressions",
+    "tokenId": 43,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-44",
+    "slug": "life-impression-44",
+    "title": "Life Impression 44",
+    "seriesId": "life-impressions",
+    "tokenId": 44,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-45",
+    "slug": "life-impression-45",
+    "title": "Life Impression 45",
+    "seriesId": "life-impressions",
+    "tokenId": 45,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-46",
+    "slug": "life-impression-46",
+    "title": "Life Impression 46",
+    "seriesId": "life-impressions",
+    "tokenId": 46,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-47",
+    "slug": "life-impression-47",
+    "title": "Life Impression 47",
+    "seriesId": "life-impressions",
+    "tokenId": 47,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-48",
+    "slug": "life-impression-48",
+    "title": "Life Impression 48",
+    "seriesId": "life-impressions",
+    "tokenId": 48,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-49",
+    "slug": "life-impression-49",
+    "title": "Life Impression 49",
+    "seriesId": "life-impressions",
+    "tokenId": 49,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-50",
+    "slug": "life-impression-50",
+    "title": "Life Impression 50",
+    "seriesId": "life-impressions",
+    "tokenId": 50,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-51",
+    "slug": "life-impression-51",
+    "title": "Life Impression 51",
+    "seriesId": "life-impressions",
+    "tokenId": 51,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-52",
+    "slug": "life-impression-52",
+    "title": "Life Impression 52",
+    "seriesId": "life-impressions",
+    "tokenId": 52,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-53",
+    "slug": "life-impression-53",
+    "title": "Life Impression 53",
+    "seriesId": "life-impressions",
+    "tokenId": 53,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-54",
+    "slug": "life-impression-54",
+    "title": "Life Impression 54",
+    "seriesId": "life-impressions",
+    "tokenId": 54,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-55",
+    "slug": "life-impression-55",
+    "title": "Life Impression 55",
+    "seriesId": "life-impressions",
+    "tokenId": 55,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "life-impressions-56",
+    "slug": "life-impression-56",
+    "title": "Life Impression 56",
+    "seriesId": "life-impressions",
+    "tokenId": 56,
+    "contract": "0xb00b42b5baa62f6ce800fb919b3d090b51c4463c"
+  },
+  {
+    "workId": "for-her-1",
+    "slug": "etherrose-stiletto",
+    "title": "EtherRose - Stiletto",
+    "seriesId": "for-her",
+    "tokenId": 1,
+    "contract": "0x9813ff20c99525922b3538fce8c2c9e5db93866c"
+  },
+  {
+    "workId": "for-her-2",
+    "slug": "etherrose-crimson",
+    "title": "EtherRose - Crimson",
+    "seriesId": "for-her",
+    "tokenId": 2,
+    "contract": "0x9813ff20c99525922b3538fce8c2c9e5db93866c"
+  },
+  {
+    "workId": "for-her-3",
+    "slug": "etherrose-blanc",
+    "title": "EtherRose - Blanc",
+    "seriesId": "for-her",
+    "tokenId": 3,
+    "contract": "0x9813ff20c99525922b3538fce8c2c9e5db93866c"
+  },
+  {
+    "workId": "for-her-4",
+    "slug": "etherrose-noir",
+    "title": "EtherRose - Noir",
+    "seriesId": "for-her",
+    "tokenId": 4,
+    "contract": "0x9813ff20c99525922b3538fce8c2c9e5db93866c"
+  },
+  {
+    "workId": "for-her-5",
+    "slug": "pepetherrose-sapphire",
+    "title": "PEPEtherRose - Sapphire",
+    "seriesId": "for-her",
+    "tokenId": 5,
+    "contract": "0x9813ff20c99525922b3538fce8c2c9e5db93866c"
+  },
+  {
+    "workId": "for-her-6",
+    "slug": "pearlsnroses",
+    "title": "PearlsNRoses",
+    "seriesId": "for-her",
+    "tokenId": 6,
+    "contract": "0x9813ff20c99525922b3538fce8c2c9e5db93866c"
+  },
+  {
+    "workId": "for-you-1",
+    "slug": "the-letter",
+    "title": "The Letter",
+    "seriesId": "for-you",
+    "tokenId": 1,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-2",
+    "slug": "echo-from-within",
+    "title": "Echo From Within",
+    "seriesId": "for-you",
+    "tokenId": 2,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-3",
+    "slug": "you-are-the-muse",
+    "title": "You Are The Muse",
+    "seriesId": "for-you",
+    "tokenId": 3,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-4",
+    "slug": "secret-garden",
+    "title": "Secret Garden",
+    "seriesId": "for-you",
+    "tokenId": 4,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-5",
+    "slug": "thorn-silk",
+    "title": "Thorn & Silk",
+    "seriesId": "for-you",
+    "tokenId": 5,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-6",
+    "slug": "world-to-my-heart",
+    "title": "World To My Heart",
+    "seriesId": "for-you",
+    "tokenId": 6,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-7",
+    "slug": "a-world-beyond-the-veil",
+    "title": "A World Beyond The Veil",
+    "seriesId": "for-you",
+    "tokenId": 7,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-8",
+    "slug": "eternal-bloom-for-you-8",
+    "title": "Eternal Bloom",
+    "seriesId": "for-you",
+    "tokenId": 8,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-9",
+    "slug": "blaze-of-desire",
+    "title": "Blaze Of Desire",
+    "seriesId": "for-you",
+    "tokenId": 9,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-10",
+    "slug": "petals-whisper",
+    "title": "Petals Whisper",
+    "seriesId": "for-you",
+    "tokenId": 10,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-11",
+    "slug": "midnight-dancer",
+    "title": "Midnight Dancer",
+    "seriesId": "for-you",
+    "tokenId": 11,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-12",
+    "slug": "a-message-for-you",
+    "title": "A Message For You..",
+    "seriesId": "for-you",
+    "tokenId": 12,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "for-you-13",
+    "slug": "full-bouquet",
+    "title": "Full Bouquet",
+    "seriesId": "for-you",
+    "tokenId": 13,
+    "contract": "0x5174ed5f363ef4df2823f42be54de5fd61294e49"
+  },
+  {
+    "workId": "one-of-ones-1",
+    "slug": "reflection-of-self",
+    "title": "Reflection Of Self",
+    "seriesId": "one-of-ones",
+    "tokenId": 1,
+    "contract": "0x07f3bfe5ca8d84108df5c020f885d1d6bf40585e"
+  },
+  {
+    "workId": "one-of-ones-2",
+    "slug": "the-last-dance",
+    "title": "The Last Dance",
+    "seriesId": "one-of-ones",
+    "tokenId": 2,
+    "contract": "0x07f3bfe5ca8d84108df5c020f885d1d6bf40585e"
+  },
+  {
+    "workId": "one-of-ones-3",
+    "slug": "burn-the-roses",
+    "title": "Burn The Roses",
+    "seriesId": "one-of-ones",
+    "tokenId": 3,
+    "contract": "0x07f3bfe5ca8d84108df5c020f885d1d6bf40585e"
+  },
+  {
+    "workId": "one-of-ones-4",
+    "slug": "crimson-falls",
+    "title": "Crimson Falls",
+    "seriesId": "one-of-ones",
+    "tokenId": 4,
+    "contract": "0x07f3bfe5ca8d84108df5c020f885d1d6bf40585e"
+  },
+  {
+    "workId": "one-of-ones-7",
+    "slug": "voices-of-time-panel-01-devil",
+    "title": "Voices Of Time | Panel 01 · Devil",
+    "seriesId": "one-of-ones",
+    "tokenId": 7,
+    "contract": "0x07f3bfe5ca8d84108df5c020f885d1d6bf40585e"
+  },
+  {
+    "workId": "one-of-ones-6",
+    "slug": "voices-of-time-panel-02-pendant",
+    "title": "Voices Of Time | Panel 02 · Pendant",
+    "seriesId": "one-of-ones",
+    "tokenId": 6,
+    "contract": "0x07f3bfe5ca8d84108df5c020f885d1d6bf40585e"
+  },
+  {
+    "workId": "one-of-ones-5",
+    "slug": "voices-of-time-panel-03-angel",
+    "title": "Voices Of Time | Panel 03 · Angel",
+    "seriesId": "one-of-ones",
+    "tokenId": 5,
+    "contract": "0x07f3bfe5ca8d84108df5c020f885d1d6bf40585e"
+  },
+  {
+    "workId": "side-notes-1",
+    "slug": "burnout-side-notes-1",
+    "title": "Burnout",
+    "seriesId": "side-notes",
+    "tokenId": 1,
+    "contract": "0x42db40afb8ec151a053d304a433b0da99d932786"
+  },
+  {
+    "workId": "side-notes-2",
+    "slug": "afterglow-side-notes-2",
+    "title": "Afterglow",
+    "seriesId": "side-notes",
+    "tokenId": 2,
+    "contract": "0x42db40afb8ec151a053d304a433b0da99d932786"
+  },
+  {
+    "workId": "a-familiar-burn-806",
+    "slug": "will-it-panel-01-a",
+    "title": "Will It.. | Panel 01 - A",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 806,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-807",
+    "slug": "will-it-panel-02-a",
+    "title": "Will It.. | Panel 02 - A",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 807,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-808",
+    "slug": "will-it-panel-03-a",
+    "title": "Will It.. | Panel 03 - A",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 808,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593",
+    "source": "art-masters/will-it-panel-03-original.jpg"
+  },
+  {
+    "workId": "a-familiar-burn-809",
+    "slug": "will-it-panel-01-b",
+    "title": "Will It.. | Panel 01 - B",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 809,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-810",
+    "slug": "will-it-panel-02-b",
+    "title": "Will It.. | Panel 02 - B",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 810,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-811",
+    "slug": "will-it-panel-03-b",
+    "title": "Will It.. | Panel 03 - B",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 811,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593",
+    "source": "art-masters/will-it-panel-03-original.jpg"
+  },
+  {
+    "workId": "a-familiar-burn-812",
+    "slug": "will-it-panel-01-c",
+    "title": "Will It.. | Panel 01 - C",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 812,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-813",
+    "slug": "will-it-panel-02-c",
+    "title": "Will It.. | Panel 02 - C",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 813,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-814",
+    "slug": "will-it-panel-03-c",
+    "title": "Will It.. | Panel 03 - C",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 814,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593",
+    "source": "art-masters/will-it-panel-03-original.jpg"
+  },
+  {
+    "workId": "a-familiar-burn-815",
+    "slug": "will-it-panel-01-d",
+    "title": "Will It.. | Panel 01 - D",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 815,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-816",
+    "slug": "will-it-panel-02-d",
+    "title": "Will It.. | Panel 02 - D",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 816,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-817",
+    "slug": "will-it-panel-03-d",
+    "title": "Will It.. | Panel 03 - D",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 817,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593",
+    "source": "art-masters/will-it-panel-03-original.jpg"
+  },
+  {
+    "workId": "a-familiar-burn-818",
+    "slug": "will-it-panel-01-e",
+    "title": "Will It.. | Panel 01 - E",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 818,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-819",
+    "slug": "will-it-panel-02-e",
+    "title": "Will It.. | Panel 02 - E",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 819,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-820",
+    "slug": "will-it-panel-03-e",
+    "title": "Will It.. | Panel 03 - E",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 820,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593",
+    "source": "art-masters/will-it-panel-03-original.jpg"
+  },
+  {
+    "workId": "a-familiar-burn-821",
+    "slug": "frost",
+    "title": "Frost",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 821,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-822",
+    "slug": "clyde",
+    "title": "Clyde",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 822,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-823",
+    "slug": "shell",
+    "title": "Shell",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 823,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-824",
+    "slug": "gertrude",
+    "title": "Gertrude",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 824,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-825",
+    "slug": "torched",
+    "title": "TORCHED",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 825,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-826",
+    "slug": "porsha",
+    "title": "Porsha",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 826,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-827",
+    "slug": "rosedust",
+    "title": "Rosedust",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 827,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-828",
+    "slug": "peach-ember",
+    "title": "Peach Ember",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 828,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-829",
+    "slug": "blaze",
+    "title": "Blaze",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 829,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-830",
+    "slug": "nightflame",
+    "title": "Nightflame",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 830,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-831",
+    "slug": "aurora",
+    "title": "Aurora",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 831,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-832",
+    "slug": "evelyn",
+    "title": "Evelyn",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 832,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-833",
+    "slug": "scarlett",
+    "title": "Scarlett",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 833,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-834",
+    "slug": "formosity",
+    "title": "Formosity",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 834,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-835",
+    "slug": "cardinal",
+    "title": "Cardinal",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 835,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-836",
+    "slug": "beni",
+    "title": "Beni",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 836,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-837",
+    "slug": "storm",
+    "title": "Storm",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 837,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-838",
+    "slug": "corten",
+    "title": "Corten",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 838,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-839",
+    "slug": "apollo",
+    "title": "Apollo",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 839,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-840",
+    "slug": "bonnie",
+    "title": "Bonnie",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 840,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  },
+  {
+    "workId": "a-familiar-burn-841",
+    "slug": "burt",
+    "title": "Burt",
+    "seriesId": "a-familiar-burn",
+    "tokenId": 841,
+    "contract": "0x1641b09e11d19e6f6b9f80273158f9da28555593"
+  }
+]

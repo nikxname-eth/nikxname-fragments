@@ -1,4 +1,4 @@
-/** The six Nikxname collection contracts (Ethereum + Base). */
+/** Nikxname collection contracts (Ethereum + Base). */
 export const NIKX_CONTRACTS = [
   {
     seriesId: 'one-of-ones' as const,
@@ -46,6 +46,14 @@ export const NIKX_CONTRACTS = [
     symbol: 'AFB',
     address: '0x1641b09e11d19e6f6b9f80273158f9da28555593',
     standard: 'erc721' as const,
+    chain: 'ethereum' as const,
+  },
+  {
+    seriesId: 'side-notes' as const,
+    label: 'Side Notes',
+    symbol: 'SNBN',
+    address: '0x42db40afb8ec151a053d304a433b0da99d932786',
+    standard: 'erc1155' as const,
     chain: 'ethereum' as const,
   },
 ] as const;

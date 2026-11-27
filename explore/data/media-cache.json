@@ -333,6 +333,16 @@
       "mediaUrl": "https://assets.nikxart.xyz/explore/media/life-impressions/56.jpg",
       "mediaType": "image",
       "posterUrl": "https://assets.nikxart.xyz/explore/previews/life-impressions/life-impressions-56.jpg"
+    },
+    {
+      "seriesId": "side-notes",
+      "workId": "side-notes-2",
+      "mediaUrl": "/afterglow/afterglow-8888.jpg?v=92",
+      "mediaUrlHi": "/afterglow/afterglow-8888.jpg?v=92",
+      "mediaUrlMax": "/afterglow/afterglow-8888.jpg?v=92",
+      "mediaType": "image",
+      "posterUrl": "/afterglow/afterglow-1600.jpg",
+      "coverUrl": "/afterglow/afterglow-480-v2.jpg"
     }
   ]
 }

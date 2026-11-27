@@ -1,0 +1,21 @@
+# Nikxname
+
+> Nikxname is a digital painter. La Maison is the entrance. The paintings, the collections, and the record of the practice are on the theatre.
+
+- House: https://nikxart.xyz/
+- Theatre: https://explore.nikxart.xyz/
+- Who: https://explore.nikxart.xyz/who
+- Full map for agents: https://explore.nikxart.xyz/llms.txt
+- Sitemap of every public work: https://explore.nikxart.xyz/sitemap.xml
+- X: https://x.com/nikxname
+
+## Collections
+
+- [A Familiar Burn](https://explore.nikxart.xyz/a-familiar-burn)
+- [The Void](https://explore.nikxart.xyz/the-void)
+- [Life Impressions](https://explore.nikxart.xyz/life-impressions)
+- [For Her..](https://explore.nikxart.xyz/for-her)
+- [For You..](https://explore.nikxart.xyz/for-you)
+- [1/1s](https://explore.nikxart.xyz/one-of-ones)
+
+The Atelier, Field hang, and Looking rooms are private. They are not the catalogue.

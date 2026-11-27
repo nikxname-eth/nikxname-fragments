@@ -6,7 +6,6 @@ import {
   GARDEN_URL,
   HOUSE_ROOMS,
   SECONDARY_MARKET_URL,
-  ON_THE_BLOCK_URL,
   houseImage,
 } from '../config/house';
 
@@ -37,10 +36,36 @@ export default function Home() {
         <title>La Maison · Nikxname</title>
         <meta
           name="description"
-          content="La Maison — a living house of digital paintings. Walk the rooms. Collectors enter the Garden."
+          content="La Maison.. a house of digital paintings by Nikxname. Walk the rooms."
         />
         <meta name="robots" content="index,follow" />
         <link rel="canonical" href="https://nikxart.xyz/" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@graph': [
+                {
+                  '@type': 'Person',
+                  '@id': 'https://explore.nikxart.xyz/who#artist',
+                  name: 'Nikxname',
+                  jobTitle: 'Digital artist',
+                  url: 'https://explore.nikxart.xyz/who',
+                  sameAs: ['https://x.com/nikxname', 'https://opensea.io/nikxname'],
+                },
+                {
+                  '@type': 'WebSite',
+                  name: 'La Maison · Nikxname',
+                  url: 'https://nikxart.xyz/',
+                  description:
+                    'The entrance to Nikxname’s digital paintings. The rooms open onto the theatre.',
+                  publisher: { '@id': 'https://explore.nikxart.xyz/who#artist' },
+                },
+              ],
+            }).replace(/</g, '\\u003c'),
+          }}
+        />
       </Head>
 
       <div className="house">
@@ -53,13 +78,15 @@ export default function Home() {
               <a className="house-nav-explore" href={EXPLORE_ORIGIN}>
                 Explore
               </a>
+              <a className="house-nav-explore" href={`${EXPLORE_ORIGIN}/who`}>
+                Who?
+              </a>
+              <a className="house-nav-explore" href={`${EXPLORE_ORIGIN}/marche`}>
+                Marché
+              </a>
             </div>
           </div>
           <div className="nav-right">
-            <a className="nav-live is-live" href={ON_THE_BLOCK_URL} aria-label="Auction · Voices Of Time">
-              <span className="nav-live-dot" aria-hidden="true" />
-              Auction
-            </a>
             <a className="house-nav-garden" href={GARDEN_URL}>
               Garden
             </a>
@@ -72,12 +99,8 @@ export default function Home() {
           animate={{ opacity: 1 }}
           transition={{ duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
         >
-          <p className="house-kicker">Welcome</p>
           <h1 className="house-title">La Maison</h1>
-          <p className="house-lead">
-            A quiet entrance. The rooms hold the work. If you collect, the Garden and Atelier wait
-            beyond.
-          </p>
+          <p className="house-lead">A quiet entrance.. the rooms hold the work.</p>
         </motion.section>
 
         <main className="house-rooms" aria-label="The Rooms">
@@ -96,7 +119,9 @@ export default function Home() {
                 <span className="house-panel-copy">
                   <span className="house-panel-tagline">{room.tagline}</span>
                   <span className="house-panel-title">{room.label}</span>
-                  <span className="house-discover">Discover</span>
+                  <span className="house-discover" aria-hidden="true">
+                    Discover
+                  </span>
                 </span>
               </a>
             </motion.article>
@@ -106,7 +131,6 @@ export default function Home() {
         <motion.section className="house-close" {...fadeUp}>
           <p className="house-kicker">Patrons</p>
           <h2 className="house-close-title">
-            The{' '}
             <span className="house-garden-word">
               Gard
               <span className="house-garden-en">
@@ -118,7 +142,9 @@ export default function Home() {
             </span>
           </h2>
           <p className="house-lead">
-            Hold a work, and a garden opens — beds of what you keep, and an Atelier to hang them.
+            Hold a work.. a garden opens.
+            <br />
+            An Atelier to hang what you keep.
           </p>
           <a className="house-discover" href={GARDEN_URL}>
             Enter the Garden
@@ -126,16 +152,20 @@ export default function Home() {
         </motion.section>
 
         <footer className="house-footer">
-          <span>© {new Date().getFullYear()} Nikxname</span>
+          <span>© 2026 Nikxname · La Maison</span>
           <div className="house-footer-right">
-            <a className="nav-live is-live" href={ON_THE_BLOCK_URL} aria-label="Auction · Voices Of Time">
-              <span className="nav-live-dot" aria-hidden="true" />
-              Auction
+            <a href={SECONDARY_MARKET_URL}>Marché</a>
+            <a
+              href="https://x.com/nikxname"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="@nikxname on X, opens in a new tab"
+            >
+              X
             </a>
-            <a href={SECONDARY_MARKET_URL} target="_blank" rel="noopener noreferrer">
-              Secondary Market
+            <a href={`${EXPLORE_ORIGIN}/collectors`} aria-label="Open the collectors room">
+              Collectors
             </a>
-            <a href={EXPLORE_ORIGIN}>Explore</a>
           </div>
         </footer>
       </div>

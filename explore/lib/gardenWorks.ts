@@ -1,6 +1,7 @@
 import { getAllWorks, getBlossomCanvasWork, type ExploreWork, type SeriesId } from '../config/catalog';
 import { getAfbSpecialEditions } from './chainWorks';
 import { getEmbersWorks, matchEmberWork } from './embersWorks';
+import { isWorkReleased } from './release';
 import { getWillItWorks, matchWillItWork } from './willItWorks';
 
 export type GardenToken = {
@@ -19,12 +20,14 @@ export function exploreCatalogue(): ExploreWork[] {
   const seen = new Set<string>();
   const out: ExploreWork[] = [];
   for (const w of [
+    getBlossomCanvasWork('still'),
+    getBlossomCanvasWork('animated'),
     ...getAfbSpecialEditions(),
     ...getAllWorks(),
     ...getWillItWorks(),
     ...getEmbersWorks(),
   ]) {
-    if (w.kind === 'market' || seen.has(w.id)) continue;
+    if (w.kind === 'market' || seen.has(w.id) || !isWorkReleased(w.id)) continue;
     seen.add(w.id);
     out.push(w);
   }

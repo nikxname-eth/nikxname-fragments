@@ -23,7 +23,7 @@ export const BLOCK_TITLE = 'Voices Of Time · On The Block';
 export const BLOCK_DESC =
   'Voices Of Time — a triptych: three canvases, one painting. A 1 of 1 on the 1 of 1s contract. The center is on the block; Devil and Angel follow the winning wallet.';
 export const BLOCK_WORK_TITLE = 'Voices Of Time';
-export const BLOCK_BLIP = "Mirror Mirror.. Who's whisper rings truer?";
+export const BLOCK_BLIP = 'Mirror Mirror.. Whose whisper rings truer?';
 export const BLOCK_SHARE = '/voices-of-time/share.jpg?v=panels';
 export const BLOCK_SHARE_W = '2400';
 export const BLOCK_SHARE_H = '1257';
@@ -45,6 +45,8 @@ export const BLOCK_LISTING_URL = 'https://manifold.xyz/@nikxnames-art/id/3481329
 /** On-chain English auction. Bids are sent here. No redirect. */
 export const BLOCK_MARKETPLACE = '0x3A3548e060Be10c2614d0a4Cb0c03CC9093fD799';
 export const BLOCK_ONCHAIN_LISTING = 20872;
+/** Eyequeen.eth — Voices Of Time. The garden acquisition is shown only when this wallet enters. */
+export const BLOCK_WINNER = '0x38f55f77ce4087e1c3fbf4873fec69f2a2c2037e';
 export const BLOCK_INCREMENT_BPS = 500;
 
 export type BlockStatus = 'framework' | 'scheduled' | 'live' | 'settled';
@@ -108,7 +110,7 @@ export const BLOCK_PANELS: BlockPanel[] = [
     name: 'Pendant',
     thumb: `/voices-of-time/pendant-cover.gif?v=${MEDIA_V}`,
     still: '/voices-of-time/unrevealed.webp',
-    look: `/voices-of-time/pendant-still.webp?v=${MEDIA_V}`,
+    look: '/voices-of-time/pendant-still.webp?v=field',
     video: `${CDN}/voices-pendant-1080.mp4?v=${MEDIA_V}`,
     video2k: `${CDN}/voices-pendant-2k.mp4?v=${MEDIA_V}`,
     video4k: `${CDN}/voices-pendant-4k.mp4?v=${MEDIA_V}`,
@@ -121,8 +123,8 @@ export const BLOCK_PANELS: BlockPanel[] = [
     tokenId: 5,
     name: 'Angel',
     thumb: `/voices-of-time/halo-cover.gif?v=${MEDIA_V}`,
-    still: `/voices-of-time/halo-still.webp?v=${MEDIA_V}`,
-    look: `/voices-of-time/halo-still.webp?v=${MEDIA_V}`,
+    still: '/voices-of-time/halo-still.webp?v=field',
+    look: '/voices-of-time/halo-still.webp?v=field',
     video: `${CDN}/voices-halo-1080.mp4?v=${MEDIA_V}`,
     video2k: `${CDN}/voices-halo-2k.mp4?v=${MEDIA_V}`,
     video4k: `${CDN}/voices-halo-4k.mp4?v=${MEDIA_V}`,

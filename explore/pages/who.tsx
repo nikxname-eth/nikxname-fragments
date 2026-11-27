@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import Head from 'next/head';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ARTIST, X_PROFILE, rasterMarketUrl } from '../config/catalog';
-import { LivePill } from '../components/LivePill';
+import { ARTIST, X_PROFILE } from '../config/catalog';
+import { whoGraph } from '../lib/discover';
+import { CollectorFold } from '../components/CollectorFold';
+import { WhoTimeline } from '../components/WhoTimeline';
+import { ThemeGlyph } from '../components/Marks';
 
 export default function WhoPage() {
   const [dark, setDark] = useState(true);
+  const [bioOpen, setBioOpen] = useState(false);
   const [expandedGem, setExpandedGem] = useState<string | null>(null);
   const activeGem = ARTIST.gems.find((g) => g.title === expandedGem);
 
@@ -26,10 +30,29 @@ export default function WhoPage() {
   return (
     <>
       <Head>
-        <title>Who? · Nikxname</title>
+        <title>Who · Nikxname</title>
         <meta
           name="description"
-          content="Nikxname — artist. Brushstrokes as memory, stillness amid turmoil."
+          content="Nikxname is a digital painter. Brushstrokes as memory, stillness amid turmoil, paintings held on-chain."
+          key="description"
+        />
+        <meta name="robots" content="index,follow" />
+        <link rel="canonical" href="https://explore.nikxart.xyz/who" />
+        <meta property="og:title" content="Who · Nikxname" key="og-title" />
+        <meta
+          property="og:description"
+          content="Nikxname is a digital painter. Brushstrokes as memory, stillness amid turmoil, paintings held on-chain."
+          key="og-desc"
+        />
+        <meta property="og:url" content="https://explore.nikxart.xyz/who" key="og-url" />
+        <meta
+          name="twitter:description"
+          content="Nikxname is a digital painter. Brushstrokes as memory, stillness amid turmoil, paintings held on-chain."
+          key="twitter-desc"
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(whoGraph()).replace(/</g, '\\u003c') }}
         />
       </Head>
 
@@ -46,7 +69,7 @@ export default function WhoPage() {
               <a className="ex-nav-link" href="/">
                 Explore
               </a>
-              <a className="ex-nav-link ex-nav-who is-active" href="/who">
+              <a className="ex-nav-link ex-nav-who is-active" href="/who" aria-current="page">
                 Who?
               </a>
               <a className="ex-nav-link" href="/marche">
@@ -61,9 +84,8 @@ export default function WhoPage() {
               onClick={() => setDark((v) => !v)}
               aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {dark ? '☀' : '☾'}
+              <ThemeGlyph dark={dark} />
             </button>
-            <LivePill />
             <a className="ex-nav-garden" href="/garden">
               Garden
             </a>
@@ -72,11 +94,14 @@ export default function WhoPage() {
 
         <section className="ex-world" id="who" aria-labelledby="world-title">
           <div className="ex-world-inner">
-            <p className="ex-world-kicker">{ARTIST.worldKicker}</p>
             <h1 className="ex-world-title" id="world-title">
               {ARTIST.worldTitle}
             </h1>
-            <p className="ex-world-lead">{ARTIST.worldLead}</p>
+            <p className="ex-world-lead">
+              {ARTIST.worldLead[0]}
+              <br />
+              {ARTIST.worldLead[1]}
+            </p>
 
             <div className="ex-artist-inline">
               <div className="ex-portrait" aria-hidden="true">
@@ -105,8 +130,19 @@ export default function WhoPage() {
                 </p>
                 <div className="ex-hero-bio">
                   {ARTIST.bioParagraphs.map((para) => (
-                    <p key={para.slice(0, 40)}>{para}</p>
+                    <p key={para}>{para}</p>
                   ))}
+                  <button
+                    type="button"
+                    className="ex-bio-more"
+                    aria-expanded={bioOpen}
+                    onClick={() => setBioOpen((open) => !open)}
+                  >
+                    Read more {bioOpen ? '▾' : '▸'}
+                  </button>
+                  {bioOpen
+                    ? ARTIST.bioMore.map((para) => <p key={para}>{para}</p>)
+                    : null}
                 </div>
                 <p className="ex-hero-quote">&ldquo;{ARTIST.quoteSecondary}&rdquo;</p>
               </div>
@@ -121,10 +157,19 @@ export default function WhoPage() {
                   onClick={() => setExpandedGem(gem.title)}
                 >
                   <h3 className="ex-gem-title">{gem.title}</h3>
-                  <p className="ex-gem-body">{gem.body}</p>
+                  <p className="ex-gem-body">
+                    {gem.body.split('\n').map((line, index) => (
+                      <span key={line}>
+                        {index > 0 ? <br /> : null}
+                        {line}
+                      </span>
+                    ))}
+                  </p>
                 </button>
               ))}
             </div>
+
+            <WhoTimeline />
           </div>
         </section>
 
@@ -157,13 +202,16 @@ export default function WhoPage() {
                 >
                   ✕
                 </button>
-                <p className="ex-gem-modal-kicker">{ARTIST.worldKicker}</p>
                 <h3 className="ex-gem-modal-title" id="gem-modal-title">
                   {activeGem.title}
                 </h3>
                 <p className="ex-gem-modal-body">
-                  {activeGem.body} This thread runs through the archive. Open the Theatre to walk the
-                  works slowly, or use Random inside the Theatre for the next encounter.
+                  {activeGem.body.split('\n').map((line, index) => (
+                    <span key={line}>
+                      {index > 0 ? <br /> : null}
+                      {line}
+                    </span>
+                  ))}
                 </p>
                 <button
                   type="button"
@@ -185,18 +233,18 @@ export default function WhoPage() {
         </section>
 
         <footer className="ex-footer">
-          <span className="ex-footer-copy">© {new Date().getFullYear()} Nikxname</span>
+          <span className="ex-footer-copy">© 2026 Nikxname · Who</span>
           <div className="ex-footer-links">
-            <LivePill />
-            <a className="ex-footer-who is-active" href="/who">
-              Who?
+            <a href="/marche">Marché</a>
+            <a
+              href={X_PROFILE}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="@nikxname on X, opens in a new tab"
+            >
+              X
             </a>
-            <a href={rasterMarketUrl()} target="_blank" rel="noopener noreferrer">
-              Secondary Market
-            </a>
-            <a href={X_PROFILE} target="_blank" rel="noopener noreferrer">
-              X · {ARTIST.handle}
-            </a>
+            <CollectorFold />
           </div>
         </footer>
       </div>

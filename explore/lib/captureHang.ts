@@ -1,23 +1,26 @@
 import {
   AudioBufferSource,
   BufferTarget,
+  CanvasSink,
   CanvasSource,
+  Input,
+  MATROSKA,
+  MP4,
   Mp4OutputFormat,
   Output,
+  QTFF,
   Quality,
+  UrlSource,
+  WEBM,
   canEncodeAudio,
   canEncodeVideo,
 } from 'mediabunny';
 import type { ExploreWork } from '../config/catalog';
 import { contrastFinish, type FrameTone } from './frameFinish';
-import {
-  HI_LONG_EDGE,
-  defaultTierId,
-  isVideoWork,
-  mediaTiersFor,
-  stillMasterUrl,
-  theatreStillUrl,
-} from './mediaUrl';
+import { isUploadWork, uploadFullBlob } from './fieldUploads';
+import { hangFor } from './hang';
+import { exportBox } from './hang-layouts';
+import { defaultTierId, isVideoWork, mediaTiersFor } from './mediaUrl';
 
 export type { FrameTone };
 
@@ -28,7 +31,6 @@ function resolveFrameTone(frameTone?: FrameTone, pale?: boolean): FrameTone {
 
 const MAX_STILL_EDGE = 3840;
 const MAX_VIDEO_EDGE = 1920;
-const FPS_STEPS = [12, 15, 24, 25, 30] as const;
 const PROXY = '/api/download';
 
 function even(n: number): number {
@@ -63,19 +65,12 @@ function workHasMotion(
   return Boolean(gifUrlFor(work));
 }
 
+/** Nearest whole frame rate. 23.976 lands on 24. A true 12 or 29 stays there. */
 function snapFps(raw: number): number {
-  if (!Number.isFinite(raw) || raw < 8) return 24;
-  if (Math.abs(raw - 24) <= 4) return 24;
-  let best = 24;
-  let diff = Infinity;
-  for (const step of FPS_STEPS) {
-    const d = Math.abs(step - raw);
-    if (d < diff) {
-      best = step;
-      diff = d;
-    }
-  }
-  return best;
+  if (!Number.isFinite(raw) || raw < 0.5) return 0;
+  const nearest = Math.round(raw);
+  if (nearest >= 1 && nearest <= 60 && Math.abs(raw - nearest) <= 0.35) return nearest;
+  return Math.round(Math.min(60, Math.max(1, raw)) * 10) / 10;
 }
 
 /** Prefer 1080p/2K for encode — 4K/11K is wasted work at 1920 output. */
@@ -90,6 +85,12 @@ function encodeVideoUrl(work: ExploreWork, live?: HTMLVideoElement | null): stri
   return prefer?.url || live?.currentSrc || live?.src || '';
 }
 
+export type HangEncodeProgress = {
+  fps: number;
+  frame: number;
+  frameCount: number;
+};
+
 export type HangCapturePiece = {
   work: ExploreWork;
   ar: number;
@@ -101,6 +102,11 @@ type FrameRect = {
   y: number;
   fw: number;
   fh: number;
+  /** Outer edge of the mat, inside the moulding. */
+  mx: number;
+  my: number;
+  mw: number;
+  mh: number;
   ix: number;
   iy: number;
   iw: number;
@@ -116,17 +122,7 @@ type HangLayout = {
 };
 
 function stillUrlFor(work: ExploreWork): string {
-  if (work.mediaType !== 'video') {
-    const src = stillMasterUrl(work);
-    if (src.includes('assets.nikxart.xyz') && !/\.gif(\?|$)/i.test(src)) {
-      return theatreStillUrl(src, HI_LONG_EDGE) || src;
-    }
-    return src;
-  }
-  const still = [work.originCoverUrl, work.coverUrl].find(
-    (u) => u && !/\.gif(\?|$)/i.test(u) && !/\.(mp4|webm|mov)(\?|$)/i.test(u),
-  );
-  return still || work.coverUrl || work.originCoverUrl || '';
+  return hangFor(work)?.url || '';
 }
 
 function isStillUrl(url: string): boolean {
@@ -167,25 +163,42 @@ async function canvasFromBlob(blob: Blob): Promise<HTMLCanvasElement | null> {
 
 async function bitmapFromProxy(url: string): Promise<HTMLCanvasElement | ImageBitmap | null> {
   if (!url || !isStillUrl(url)) return null;
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 25_000);
   try {
     const res = isLocalUrl(url)
-      ? await fetch(url)
-      : await fetch(`${PROXY}?url=${encodeURIComponent(url)}&name=hang-still.jpg`);
+      ? await fetch(url, { signal: ctrl.signal })
+      : await fetch(`${PROXY}?url=${encodeURIComponent(url)}&name=hang-still.jpg`, { signal: ctrl.signal });
     if (!res.ok) return null;
     const blob = await res.blob();
     if (!blob.size || blob.type.startsWith('video/') || blob.type.startsWith('text/')) {
       return null;
     }
     try {
-      const bmp = await createImageBitmap(blob);
-      if (bmp.width > 1 && bmp.height > 1) return bmp;
+      const bmp = await Promise.race([
+        createImageBitmap(blob),
+        new Promise<ImageBitmap>((_, reject) => {
+          ctrl.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+        }),
+      ]);
+      if (bmp.width > 1 && bmp.height > 1) return downscaleSource(bmp);
     } catch {
-      /* some GIFs / HEIC fail createImageBitmap */
+      /* some GIFs / HEIC fail createImageBitmap, and a phone may stall on a master */
     }
-    return canvasFromBlob(blob);
+    if (ctrl.signal.aborted) return null;
+    const drawn = await canvasFromBlob(blob);
+    return drawn ? rasterize(drawn) : null;
   } catch {
     return null;
+  } finally {
+    window.clearTimeout(timer);
   }
+}
+
+function downscaleSource(src: Source): HTMLCanvasElement | ImageBitmap | null {
+  const snap = rasterize(src);
+  if (src instanceof ImageBitmap && 'close' in src) src.close();
+  return snap;
 }
 
 function liveFrame(
@@ -202,12 +215,17 @@ function liveFrame(
         : (el as HTMLImageElement).naturalHeight;
     if (!w || !h) return null;
     if ('complete' in el && el instanceof HTMLImageElement && !el.complete) return null;
+    const scale = Math.min(1, 1920 / Math.max(w, h));
+    const cw = Math.max(1, Math.round(w * scale));
+    const ch = Math.max(1, Math.round(h * scale));
     const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
+    c.width = cw;
+    c.height = ch;
     const ctx = c.getContext('2d', { alpha: false });
     if (!ctx) return null;
-    ctx.drawImage(el, 0, 0, w, h);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(el, 0, 0, cw, ch);
     ctx.getImageData(0, 0, 1, 1);
     return c;
   } catch {
@@ -235,39 +253,41 @@ function rasterize(src: Source): HTMLCanvasElement | null {
   return c;
 }
 
-async function stillSource(piece: HangCapturePiece): Promise<Source | null> {
-  const urls = [
-    stillUrlFor(piece.work),
-    piece.work.originCoverUrl,
-    piece.work.coverUrl,
-    piece.work.mediaUrl,
-  ].filter((u, i, all): u is string => Boolean(u) && isStillUrl(u ?? '') && all.indexOf(u) === i);
-
-  for (const url of urls) {
-    const bmp = await bitmapFromProxy(url);
-    if (bmp) {
-      const snap = rasterize(bmp);
-      if ('close' in bmp && typeof bmp.close === 'function') bmp.close();
-      if (snap) return snap;
-    }
-  }
-
-  const el = piece.media;
-  if (el instanceof HTMLImageElement) {
+async function loadHangStill(work: ExploreWork): Promise<Source | null> {
+  if (isUploadWork(work)) {
+    const blob = uploadFullBlob(work.id);
+    if (!blob) return null;
     try {
-      if (el.decode) await el.decode();
+      return await createImageBitmap(blob);
     } catch {
-      /* draw if the browser already has pixels */
+      return null;
     }
-    const live = liveFrame(el);
-    if (live) return live;
   }
-  return null;
+  const url = stillUrlFor(work);
+  if (!url) return null;
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 25_000);
+  try {
+    const path = url.split('#')[0].split('?')[0];
+    const res = await fetch(`${PROXY}?f=${encodeURIComponent(path)}&name=hang-still.jpg`, { signal: ctrl.signal });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    if (!blob.size || blob.type.startsWith('text/')) return null;
+    const bmp = await createImageBitmap(blob);
+    if (bmp.width < 2 || bmp.height < 2) {
+      bmp.close();
+      return null;
+    }
+    return bmp;
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
 }
 
-async function sourceFor(piece: HangCapturePiece): Promise<Source | null> {
-  if (piece.media instanceof HTMLVideoElement) return piece.media;
-  return stillSource(piece);
+async function stillSource(piece: HangCapturePiece): Promise<Source | null> {
+  return loadHangStill(piece.work);
 }
 
 function sourceSize(src: Source): { w: number; h: number } {
@@ -280,6 +300,18 @@ function sourceSize(src: Source): { w: number; h: number } {
   return { w: src.width || 1, h: src.height || 1 };
 }
 
+function openingFit(piece: HangCapturePiece | undefined): 'cover' | 'contain' {
+  const el = piece?.media;
+  if (el) {
+    try {
+      if (getComputedStyle(el).objectFit === 'cover') return 'cover';
+    } catch {
+      /* the mat is contain */
+    }
+  }
+  return 'contain';
+}
+
 function drawContain(
   ctx: CanvasRenderingContext2D,
   src: Source,
@@ -287,32 +319,22 @@ function drawContain(
   y: number,
   w: number,
   h: number,
+  fit = 1,
+  mode: 'cover' | 'contain' = 'contain',
 ) {
   const { w: iw, h: ih } = sourceSize(src);
-  if (!iw || !ih) return;
-  const s = Math.min(w / iw, h / ih);
+  if (!iw || !ih || !w || !h) return;
+  const fill = mode === 'cover' ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih);
+  const s = fill * (Number.isFinite(fit) && fit > 0 ? fit : 1);
   const dw = iw * s;
   const dh = ih * s;
   ctx.drawImage(src, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-) {
-  const radius = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.arcTo(x + w, y + h, x, y + h, radius);
-  ctx.arcTo(x, y, x, y + h, radius);
-  ctx.arcTo(x, y, x + w, y, radius);
-  ctx.closePath();
-}
+export type HangFile = {
+  blob: Blob;
+  filename: string;
+};
 
 function saveBlob(blob: Blob, filename: string) {
   if (!blob.size) throw new Error('Empty file');
@@ -321,13 +343,129 @@ function saveBlob(blob: Blob, filename: string) {
   a.href = objectUrl;
   a.download = filename;
   a.rel = 'noopener';
-  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
-  window.setTimeout(() => {
-    a.remove();
-    URL.revokeObjectURL(objectUrl);
-  }, 10_000);
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
+
+/** Phone video, held until a fresh tap. The File carries the .mp4 name and video/mp4 type. */
+export function stagePhoneVideo(file: HangFile): HangFile {
+  const filename = file.filename.toLowerCase().endsWith('.mp4')
+    ? file.filename
+    : `${file.filename.replace(/\.(jpg|jpeg|png|webm)$/i, '')}.mp4`;
+  if (file.blob instanceof File && file.blob.name === filename && file.blob.type === 'video/mp4') {
+    return { blob: file.blob, filename };
+  }
+  return { blob: new File([file.blob], filename, { type: 'video/mp4' }), filename };
+}
+
+/**
+ * Download a prepared video from the tap itself.
+ * Callers must not await or fetch before this. The object URL is revoked on the same delay as other hang downloads.
+ */
+export function downloadPreparedFile(file: File): void {
+  saveBlob(file, file.name);
+}
+
+type SaveHandle = {
+  createWritable: () => Promise<{ write: (data: Blob) => Promise<void>; close: () => Promise<void> }>;
+};
+
+type DownloadWindow = Window & {
+  showSaveFilePicker?: (options: {
+    suggestedName?: string;
+    startIn?: 'downloads';
+    types?: { description: string; accept: Record<string, string[]> }[];
+  }) => Promise<SaveHandle>;
+};
+
+function pickerTypes(filename: string) {
+  const video = filename.endsWith('.mp4');
+  const type = video ? 'video/mp4' : 'image/jpeg';
+  const ext = video ? '.mp4' : '.jpg';
+  return [{ description: 'Hang', accept: { [type]: [ext] } }];
+}
+
+async function writeHandle(handle: SaveHandle, blob: Blob) {
+  if (!blob.size) throw new Error('Empty file');
+  const writable = await handle.createWritable();
+  await writable.write(blob);
+  await writable.close();
+}
+
+/** The save box, aimed at Downloads. A rejected options bag is tried once without it. */
+async function openSavePicker(filename: string): Promise<SaveHandle> {
+  const picker = (window as DownloadWindow).showSaveFilePicker;
+  if (!picker) throw new DOMException('No save box', 'NotSupportedError');
+  try {
+    return await picker({
+      suggestedName: filename,
+      startIn: 'downloads',
+      types: pickerTypes(filename),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && (err.name === 'AbortError' || err.name === 'NotAllowedError')) throw err;
+    return picker({ suggestedName: filename });
+  }
+}
+
+/**
+ * Asks the browser to put a finished hang in Downloads.
+ * The save box opens once the file exists. Closing that box is `cancelled`.
+ * A browser without the box gets the file by a download link.
+ */
+export async function deliverHangFile(file: HangFile): Promise<'saved' | 'cancelled'> {
+  if (!file.blob.size) throw new Error('Empty file');
+  const picker = (window as DownloadWindow).showSaveFilePicker;
+  const tapStillLive = navigator.userActivation?.isActive ?? false;
+  if (picker && tapStillLive) {
+    try {
+      await writeHandle(await openSavePicker(file.filename), file.blob);
+      return 'saved';
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled';
+    }
+  }
+  saveBlob(file.blob, file.filename);
+  return 'saved';
+}
+
+export function hangSaveIsPhone(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse), (max-width: 820px)').matches;
+}
+
+/** Second tap on a phone. One file is shared when the browser accepts it, otherwise downloaded. */
+export async function deliverPhoneFiles(files: HangFile[]): Promise<'saved' | 'cancelled'> {
+  const list = files.filter((file) => file.blob.size);
+  if (!list.length) throw new Error('Empty file');
+  const shareFiles = list.map(
+    (file) => new File([file.blob], file.filename, { type: file.blob.type || 'image/jpeg' }),
+  );
+  const nav = navigator as Navigator & { canShare?: (data: { files?: File[] }) => boolean };
+  if (list.length === 1 && typeof nav.canShare === 'function') {
+    let accepted = false;
+    try {
+      accepted = nav.canShare({ files: shareFiles });
+    } catch {
+      accepted = false;
+    }
+    if (accepted) {
+      try {
+        await navigator.share({ files: shareFiles });
+        return 'saved';
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return 'cancelled';
+        saveBlob(list[0].blob, list[0].filename);
+        return 'saved';
+      }
+    }
+  }
+  for (let i = 0; i < list.length; i++) {
+    if (list.length > 1 && i > 0) await new Promise((resolve) => window.setTimeout(resolve, 400));
+    saveBlob(list[i].blob, list[i].filename);
+  }
+  return 'saved';
 }
 
 function measureFromWall(wall: HTMLElement, maxW: number, maxH: number): HangLayout | null {
@@ -341,16 +479,22 @@ function measureFromWall(wall: HTMLElement, maxW: number, maxH: number): HangLay
   const s = canvasW / wr.width;
   const frames: FrameRect[] = slots.map((slot) => {
     const frame = slot.querySelector('.ex-arrange-frame') as HTMLElement | null;
+    const matEl = slot.querySelector('.ex-arrange-mat') as HTMLElement | null;
     const media = slot.querySelector('.ex-arrange-mat img, .ex-arrange-mat video, img, video') as
       | HTMLElement
       | null;
     const fr = (frame || slot).getBoundingClientRect();
+    const matR = (matEl || media || frame || slot).getBoundingClientRect();
     const mr = (media || frame || slot).getBoundingClientRect();
     return {
       x: (fr.left - wr.left) * s,
       y: (fr.top - wr.top) * s,
       fw: fr.width * s,
       fh: fr.height * s,
+      mx: (matR.left - wr.left) * s,
+      my: (matR.top - wr.top) * s,
+      mw: matR.width * s,
+      mh: matR.height * s,
       ix: (mr.left - wr.left) * s,
       iy: (mr.top - wr.top) * s,
       iw: mr.width * s,
@@ -358,6 +502,113 @@ function measureFromWall(wall: HTMLElement, maxW: number, maxH: number): HangLay
     };
   });
   return { canvasW, canvasH, s, frames, fromDom: true };
+}
+
+/** Screen pixels, before the export margin and scale. */
+function measureScreen(wall: HTMLElement): HangLayout | null {
+  const wr = wall.getBoundingClientRect();
+  if (wr.width < 48 || wr.height < 48) return null;
+  const slots = [...wall.querySelectorAll('[data-slot]')];
+  if (!slots.length) return null;
+  const frames: FrameRect[] = slots.map((slot) => {
+    const frame = slot.querySelector('.ex-arrange-frame') as HTMLElement | null;
+    const matEl = slot.querySelector('.ex-arrange-mat') as HTMLElement | null;
+    const media = slot.querySelector('.ex-arrange-mat img, .ex-arrange-mat video, img, video') as
+      | HTMLElement
+      | null;
+    const fr = (frame || slot).getBoundingClientRect();
+    const matR = (matEl || media || frame || slot).getBoundingClientRect();
+    const mr = (media || frame || slot).getBoundingClientRect();
+    return {
+      x: fr.left - wr.left,
+      y: fr.top - wr.top,
+      fw: fr.width,
+      fh: fr.height,
+      mx: matR.left - wr.left,
+      my: matR.top - wr.top,
+      mw: matR.width,
+      mh: matR.height,
+      ix: mr.left - wr.left,
+      iy: mr.top - wr.top,
+      iw: mr.width,
+      ih: mr.height,
+    };
+  });
+  return { canvasW: wr.width, canvasH: wr.height, s: 1, frames, fromDom: true };
+}
+
+function applyExportBox(screen: HangLayout, box: ReturnType<typeof exportBox>): HangLayout {
+  const s = box.s;
+  const shift = (n: number, axis: 'x' | 'y') => (n + (axis === 'x' ? box.ox : box.oy)) * s;
+  return {
+    canvasW: box.canvasW,
+    canvasH: box.canvasH,
+    s,
+    fromDom: true,
+    frames: screen.frames.map((f) => ({
+      x: shift(f.x, 'x'),
+      y: shift(f.y, 'y'),
+      fw: f.fw * s,
+      fh: f.fh * s,
+      mx: shift(f.mx, 'x'),
+      my: shift(f.my, 'y'),
+      mw: f.mw * s,
+      mh: f.mh * s,
+      ix: shift(f.ix, 'x'),
+      iy: shift(f.iy, 'y'),
+      iw: f.iw * s,
+      ih: f.ih * s,
+    })),
+  };
+}
+
+function stackedLayout(
+  wallEl: HTMLElement | null | undefined,
+  rows: number,
+  target: { long: number; pixels: number; minLong?: number },
+): HangLayout {
+  if (!wallEl) throw new Error('Could not measure this hang. Try Save again.');
+  const screen = measureScreen(wallEl);
+  if (!screen) throw new Error('Could not measure this hang. Try Save again.');
+  return applyExportBox(screen, exportBox({ w: screen.canvasW, h: screen.canvasH }, { rows }, target));
+}
+
+/**
+ * X shows one post in full up to 2:1. Wider hangs, a pentaptych especially,
+ * gain wall above and below until they sit inside that ratio. Every hang
+ * also keeps the extra 15% of wall when it is already narrow enough.
+ */
+const X_WIDE = 2;
+
+function evenCeil(n: number): number {
+  const r = Math.max(2, Math.ceil(n));
+  return r % 2 === 0 ? r : r + 1;
+}
+
+function presentExport(layout: HangLayout): HangLayout {
+  let nextH = Math.max(layout.canvasH, layout.canvasH * 1.15, layout.canvasW / X_WIDE);
+  nextH = evenCeil(nextH);
+  if (layout.canvasW / nextH > X_WIDE) nextH += 2;
+  const dy = (nextH - layout.canvasH) / 2;
+  return {
+    ...layout,
+    canvasH: nextH,
+    frames: layout.frames.map((f) => ({
+      ...f,
+      y: f.y + dy,
+      my: f.my + dy,
+      iy: f.iy + dy,
+    })),
+  };
+}
+
+/** iOS drops toBlob once a canvas passes about 16 megapixels. Stay under that. */
+const STILL_PIXELS = 11_000_000;
+
+function fitPixelBudget(layout: HangLayout, maxPixels: number): HangLayout {
+  const pixels = layout.canvasW * layout.canvasH;
+  if (pixels <= maxPixels) return layout;
+  return scaleLayout(layout, Math.sqrt(maxPixels / pixels));
 }
 
 function scaleLayout(layout: HangLayout, k: number): HangLayout {
@@ -372,6 +623,10 @@ function scaleLayout(layout: HangLayout, k: number): HangLayout {
       y: f.y * k,
       fw: f.fw * k,
       fh: f.fh * k,
+      mx: f.mx * k,
+      my: f.my * k,
+      mw: f.mw * k,
+      mh: f.mh * k,
       ix: f.ix * k,
       iy: f.iy * k,
       iw: f.iw * k,
@@ -386,11 +641,13 @@ function computeLayout(
   step: 0 | 1 | 2,
   maxW: number,
   maxH: number,
-  deepMat = false,
+  matDepth?: 0 | 1 | 2,
 ): HangLayout {
   const artH = 1800;
   const moulding = Math.max(18, Math.round(artH * 0.028));
-  const mat = Math.max(10, Math.round(artH * (deepMat ? 0.048 : 0.016)));
+  const depth = matDepth ?? 1;
+  const matRatio = depth === 0 ? 0.008 : depth === 2 ? 0.048 : 0.016;
+  const mat = Math.max(8, Math.round(artH * matRatio));
   const gap = artH * (0.01 + 0.1 * (1 - hang));
   const chrome = (moulding + mat) * 2;
   const widths = pieces.map((p) => artH * p.ar);
@@ -425,6 +682,10 @@ function computeLayout(
       y: y0,
       fw,
       fh,
+      mx: x + moul,
+      my: y0 + moul,
+      mw: fw - moul * 2,
+      mh: fh - moul * 2,
       ix: x + moul + mt,
       iy: y0 + moul + mt,
       iw: fw - (moul + mt) * 2,
@@ -458,6 +719,7 @@ function fillWall(
         ? wallPaper.height
         : (wallPaper as ImageBitmap).height || 0;
   if (!iw || !ih) return;
+  if (wallPaper instanceof HTMLImageElement && !canvasSafe(wallPaper)) return;
   const s = Math.max(w / iw, h / ih);
   const dw = iw * s;
   const dh = ih * s;
@@ -472,63 +734,89 @@ function paintHang(
   wallColor: string,
   frameTone: FrameTone,
   wallPaper?: CanvasImageSource | null,
+  fit = 1,
+  matColor?: string | null,
 ) {
   fillWall(ctx, layout.canvasW, layout.canvasH, wallColor, wallPaper);
   const finish = contrastFinish(frameTone, wallColor);
   const { s, frames } = layout;
   for (let i = 0; i < pieces.length; i++) {
     const f = frames[i];
-    const rad = Math.max(1, 1.2 * s);
+    // Same cast as the wall: a long soft shadow down-right, then a short contact shadow.
+    // `s` is canvas pixels per screen pixel when the hang was measured off the page.
+    const unit = layout.fromDom ? Math.max(1, s) : Math.max(1, (f.mx - f.x) / 14);
+    const cast = (ox: number, oy: number, blur: number, color: string) => {
+      ctx.save();
+      ctx.shadowColor = color;
+      ctx.shadowBlur = blur * unit;
+      ctx.shadowOffsetX = ox * unit;
+      ctx.shadowOffsetY = oy * unit;
+      ctx.fillStyle = finish.metal[finish.metal.length - 1]?.[1] || '#141416';
+      ctx.fillRect(f.x, f.y, f.fw, f.fh);
+      ctx.restore();
+    };
+    cast(9, 22, 36, 'rgba(10,6,8,0.22)');
+    cast(2, 5, 10, 'rgba(10,6,8,0.1)');
 
+    const dx = Math.sin((155 * Math.PI) / 180);
+    const dy = -Math.cos((155 * Math.PI) / 180);
+    const metal = ctx.createLinearGradient(
+      f.x + f.fw * 0.5 - dx * f.fw,
+      f.y + f.fh * 0.5 - dy * f.fh,
+      f.x + f.fw * 0.5 + dx * f.fw,
+      f.y + f.fh * 0.5 + dy * f.fh,
+    );
+    for (const [stop, color] of finish.metal) metal.addColorStop(stop, color);
+    ctx.fillStyle = metal;
+    ctx.fillRect(f.x, f.y, f.fw, f.fh);
+
+    const lip = Math.max(1, unit);
     ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,0.32)';
-    roundRect(ctx, f.x + 2 * s, f.y + 8 * s, f.fw, f.fh, rad);
-    ctx.fill();
+    ctx.beginPath();
+    ctx.rect(f.x, f.y, f.fw, f.fh);
+    ctx.clip();
+    ctx.beginPath();
+    ctx.moveTo(f.x + lip, f.y + f.fh - lip * 3);
+    ctx.lineTo(f.x + lip, f.y + lip);
+    ctx.lineTo(f.x + f.fw - lip * 3, f.y + lip);
+    ctx.strokeStyle = finish.highlight;
+    ctx.lineWidth = lip;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(f.x + lip * 2, f.y + f.fh - lip);
+    ctx.lineTo(f.x + f.fw - lip, f.y + f.fh - lip);
+    ctx.lineTo(f.x + f.fw - lip, f.y + lip * 2);
+    ctx.strokeStyle = finish.shade;
+    ctx.lineWidth = lip * 2;
+    ctx.stroke();
     ctx.restore();
 
-    const metal = ctx.createLinearGradient(f.x, f.y, f.x + f.fw * 0.45, f.y + f.fh);
-    for (const [stop, color] of finish.metal) metal.addColorStop(stop, color);
-    roundRect(ctx, f.x, f.y, f.fw, f.fh, rad);
-    ctx.fillStyle = metal;
-    ctx.fill();
-    ctx.strokeStyle = finish.edge;
-    ctx.lineWidth = Math.max(1, s);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(f.x + s, f.y + f.fh - 3 * s);
-    ctx.lineTo(f.x + s, f.y + s);
-    ctx.lineTo(f.x + f.fw - 3 * s, f.y + s);
-    ctx.strokeStyle = finish.highlight;
-    ctx.lineWidth = Math.max(1, s);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(f.x + 3 * s, f.y + f.fh - s);
-    ctx.lineTo(f.x + f.fw - s, f.y + f.fh - s);
-    ctx.lineTo(f.x + f.fw - s, f.y + 3 * s);
-    ctx.strokeStyle = finish.shade;
-    ctx.lineWidth = Math.max(1, 1.4 * s);
-    ctx.stroke();
-
-    const insetX = Math.max(s, f.ix - f.x);
-    const insetY = Math.max(s, f.iy - f.y);
-    ctx.fillStyle = '#121214';
-    ctx.fillRect(f.x + insetX * 0.35, f.y + insetY * 0.35, f.fw - insetX * 0.7, f.fh - insetY * 0.7);
-
-    const live = pieces[i].media;
-    const src =
-      sources[i] ??
-      (live instanceof HTMLVideoElement && live.readyState >= 2 ? live : null);
-    if (src) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(f.ix, f.iy, f.iw, f.ih);
-      ctx.clip();
-      drawContain(ctx, src, f.ix, f.iy, f.iw, f.ih);
-      ctx.restore();
-    }
+    ctx.fillStyle = matColor || finish.mat;
+    ctx.fillRect(f.mx, f.my, f.mw, f.mh);
+    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+    ctx.lineWidth = lip;
+    ctx.strokeRect(f.mx + lip / 2, f.my + lip / 2, Math.max(1, f.mw - lip), Math.max(1, f.mh - lip));
   }
+  paintOpenings(ctx, layout, pieces, sources, fit);
+}
+
+function paintOpenings(
+  ctx: CanvasRenderingContext2D,
+  layout: HangLayout,
+  pieces: HangCapturePiece[],
+  sources: (Source | null)[],
+  fit: number,
+) {
+  layout.frames.forEach((f, i) => {
+    const src = sources[i];
+    if (!src || src instanceof HTMLVideoElement) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(f.ix, f.iy, f.iw, f.ih);
+    ctx.clip();
+    drawContain(ctx, src, f.ix, f.iy, f.iw, f.ih, fit, openingFit(pieces[i]));
+    ctx.restore();
+  });
 }
 
 function hangHasMotion(pieces: HangCapturePiece[]): boolean {
@@ -550,83 +838,62 @@ function canvasSafe(src: CanvasImageSource): boolean {
   }
 }
 
-function loadVideo(url: string, cors: boolean): Promise<HTMLVideoElement> {
-  return new Promise((resolve, reject) => {
-    const v = document.createElement('video');
-    v.muted = true;
-    v.playsInline = true;
-    v.preload = 'auto';
-    if (cors) v.crossOrigin = 'anonymous';
-    const timer = window.setTimeout(() => reject(new Error('Video load timeout')), 20_000);
-    v.onloadeddata = () => {
-      window.clearTimeout(timer);
-      v.pause();
-      try {
-        v.currentTime = 0;
-      } catch {
-        /* */
-      }
-      resolve(v);
-    };
-    v.onerror = () => {
-      window.clearTimeout(timer);
-      reject(new Error('Video load failed'));
-    };
-    v.src = url;
-  });
+/** Same-origin files are read directly. Everything else comes through the download proxy, which forwards Range. */
+function readableUrl(url: string): string {
+  if (url.startsWith('blob:') || url.startsWith('data:') || url.startsWith('/')) return url;
+  try {
+    if (new URL(url, location.origin).origin === location.origin) return url;
+  } catch {
+    /* proxy below */
+  }
+  return `${PROXY}?url=${encodeURIComponent(url)}&name=hang.mp4`;
 }
 
-async function videoForEncode(
-  src: string,
-  fallback?: HTMLVideoElement | null,
-): Promise<{ video: HTMLVideoElement; cleanup: () => void } | null> {
-  if (!src && fallback) return { video: fallback, cleanup: () => {} };
-  if (!src) return null;
+type Reel = {
+  sink: CanvasSink;
+  duration: number;
+  fps: number;
+  dispose: () => void;
+};
 
-  const local = isLocalUrl(src);
+/** Decode the file itself. The on-screen video is never drawn, so a cross-origin element cannot taint the export. */
+async function openReel(url: string): Promise<Reel | null> {
+  if (!url) return null;
+  const input = new Input({
+    formats: VIDEO_INPUTS,
+    source: new UrlSource(readableUrl(url)),
+  });
   try {
-    const clone = await loadVideo(src, !local);
-    if (canvasSafe(clone)) {
-      return {
-        video: clone,
-        cleanup: () => {
-          clone.removeAttribute('src');
-          clone.load();
-        },
-      };
+    const track = await input.getPrimaryVideoTrack();
+    if (!track || !(await track.canDecode())) {
+      input.dispose();
+      return null;
     }
+    const [duration, stats] = await Promise.all([
+      track.computeDuration(),
+      track.computePacketStats(48).catch(() => null),
+    ]);
+    const fps = snapFps(stats?.averagePacketRate ?? 0) || 24;
+    return {
+      sink: new CanvasSink(track, { poolSize: 2, alpha: false }),
+      duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
+      fps,
+      dispose: () => input.dispose(),
+    };
   } catch {
-    /* proxy */
-  }
-
-  if (local) {
-    if (fallback) return { video: fallback, cleanup: () => {} };
+    input.dispose();
     return null;
   }
+}
 
-  try {
-    const res = await fetch(`${PROXY}?url=${encodeURIComponent(src)}&name=hang.mp4`);
-    if (res.ok) {
-      const blob = await res.blob();
-      if (blob.size && (blob.type.startsWith('video/') || !blob.type)) {
-        const obj = URL.createObjectURL(blob);
-        const clone = await loadVideo(obj, false);
-        return {
-          video: clone,
-          cleanup: () => {
-            clone.removeAttribute('src');
-            clone.load();
-            URL.revokeObjectURL(obj);
-          },
-        };
-      }
-    }
-  } catch {
-    /* live fallback */
+function loopedTimestamps(duration: number, frameCount: number, fps: number): number[] {
+  const span = duration > 0.05 ? duration : 1 / fps;
+  const last = Math.max(0, span - 1 / fps / 2);
+  const times: number[] = [];
+  for (let i = 0; i < frameCount; i++) {
+    times.push(Math.min(((i / fps) % span + span) % span, last));
   }
-
-  if (fallback) return { video: fallback, cleanup: () => {} };
-  return null;
+  return times;
 }
 
 type GifFeed = {
@@ -686,121 +953,19 @@ function gifBitmapAt(feed: GifFeed, time: number): ImageBitmap {
   return feed.bitmaps[i];
 }
 
-async function detectVideoFps(v: HTMLVideoElement): Promise<number> {
-  type Meta = { mediaTime: number };
-  const rvfc = (
-    v as HTMLVideoElement & {
-      requestVideoFrameCallback?: (cb: (now: number, meta: Meta) => void) => number;
-    }
-  ).requestVideoFrameCallback;
-  if (typeof rvfc !== 'function') return 24;
-  const samples: number[] = [];
-  const wasMuted = v.muted;
-  v.muted = true;
-  try {
-    await v.play();
-    await new Promise<void>((resolve) => {
-      const stop = window.setTimeout(() => resolve(), 800);
-      const tick = (_now: number, meta: Meta) => {
-        samples.push(meta.mediaTime);
-        if (samples.length >= 14) {
-          window.clearTimeout(stop);
-          resolve();
-          return;
-        }
-        rvfc.call(v, tick);
-      };
-      rvfc.call(v, tick);
-    });
-  } catch {
-    return 24;
-  } finally {
-    v.pause();
-    v.muted = wasMuted;
-    try {
-      v.currentTime = 0;
-    } catch {
-      /* */
-    }
-  }
-  const dts: number[] = [];
-  for (let i = 1; i < samples.length; i++) {
-    const d = samples[i] - samples[i - 1];
-    if (d > 0.008 && d < 0.2) dts.push(d);
-  }
-  if (dts.length < 4) return 24;
-  dts.sort((a, b) => a - b);
-  return snapFps(1 / dts[Math.floor(dts.length / 2)]);
-}
+const VIDEO_INPUTS = [MP4, QTFF, WEBM, MATROSKA];
 
-function frameTime(time: number, fps: number, duration: number): number {
-  const frame = 1 / fps;
-  const looped = ((time % duration) + duration) % duration;
-  const snapped = Math.round(looped / frame) * frame;
-  return Math.min(Math.max(0, snapped), Math.max(0, duration - frame * 0.25));
-}
-
-function waitPresented(v: HTMLVideoElement): Promise<void> {
-  const rvfc = (
-    v as HTMLVideoElement & {
-      requestVideoFrameCallback?: (cb: () => void) => number;
-    }
-  ).requestVideoFrameCallback;
-  if (typeof rvfc !== 'function') return Promise.resolve();
-  return new Promise((resolve) => {
-    const stop = window.setTimeout(resolve, 90);
-    rvfc.call(v, () => {
-      window.clearTimeout(stop);
-      resolve();
-    });
-  });
-}
-
-function seekVideo(v: HTMLVideoElement, time: number, fps: number): Promise<void> {
-  const duration = v.duration;
-  if (!Number.isFinite(duration) || duration <= 0) return Promise.resolve();
-  const target = frameTime(time, fps, duration);
-  const slop = 1 / fps / 4;
-  if (Math.abs(v.currentTime - target) < slop && v.readyState >= 2) {
-    return waitPresented(v);
-  }
-  return new Promise((resolve) => {
-    let settled = false;
-    const done = () => {
-      if (settled) return;
-      settled = true;
-      v.removeEventListener('seeked', done);
-      v.removeEventListener('error', done);
-      void waitPresented(v).then(resolve);
-    };
-    v.addEventListener('seeked', done);
-    v.addEventListener('error', done);
-    try {
-      v.pause();
-      v.currentTime = target;
-    } catch {
-      done();
-      return;
-    }
-    window.setTimeout(done, 480);
-  });
-}
-
-async function videoDuration(v: HTMLVideoElement): Promise<number> {
-  const ready = v.duration;
-  if (Number.isFinite(ready) && ready > 0 && ready !== Infinity) return ready;
-  await new Promise<void>((resolve) => {
-    const done = () => {
-      v.removeEventListener('loadedmetadata', done);
-      v.removeEventListener('durationchange', done);
-      resolve();
-    };
-    v.addEventListener('loadedmetadata', done);
-    v.addEventListener('durationchange', done);
-    window.setTimeout(done, 2500);
-  });
-  const d = v.duration;
-  return Number.isFinite(d) && d > 0 && d !== Infinity ? d : 0;
+/**
+ * Prefer a shared master length over the browser's duration, which often
+ * lands a frame long or short. Voices Of Time is 6.000s at 24fps.
+ */
+export function cutSeconds(nativeSeconds: Array<number | undefined>, measured: number): number {
+  if (!nativeSeconds.length) return measured;
+  const cuts = nativeSeconds.filter((n): n is number => typeof n === 'number' && n > 0);
+  if (cuts.length !== nativeSeconds.length) return measured;
+  const cut = cuts[0];
+  if (cuts.some((n) => Math.abs(n - cut) > 0.001)) return measured;
+  return cut;
 }
 
 /** Encode length from the hung videos' own durations (X: 0.5–140s). */
@@ -826,9 +991,14 @@ function silentStereo(seconds: number): AudioBuffer {
   return buffer;
 }
 
+function floorEven(n: number): number {
+  return Math.max(2, Math.floor(n / 2) * 2);
+}
+
 async function ensureEncodeSize(
   w: number,
   h: number,
+  rows = 1,
 ): Promise<{ w: number; h: number; bitrate: number }> {
   const width = even(w);
   const height = even(h);
@@ -837,6 +1007,20 @@ async function ensureEncodeSize(
   const videoQ = new Quality({ bitrate, bitrateMode: 'constant' });
   if (await canEncodeVideo('avc', { width, height, quality: videoQ })) {
     return { w: width, h: height, bitrate };
+  }
+  if (rows > 1) {
+    const long = Math.max(width, height);
+    let scale = Math.min(1920 / long, 1);
+    if (width * height * scale * scale > 2_073_600) scale = Math.sqrt(2_073_600 / (width * height));
+    const sw = floorEven(width * scale);
+    const sh = floorEven(height * scale);
+    const nextPixels = sw * sh;
+    const nextRate = nextPixels > 1_800_000 ? 6_000_000 : nextPixels > 900_000 ? 5_000_000 : 4_000_000;
+    const nextQ = new Quality({ bitrate: nextRate, bitrateMode: 'constant' });
+    if (await canEncodeVideo('avc', { width: sw, height: sh, quality: nextQ })) {
+      return { w: sw, h: sh, bitrate: nextRate };
+    }
+    throw new Error('This browser cannot encode H.264. Try Chrome or Safari 17+.');
   }
   const scale = Math.min(1920 / width, 1080 / height, 1);
   const sw = even(width * scale);
@@ -849,7 +1033,7 @@ async function ensureEncodeSize(
 
 type MotionFeed = {
   still: Source | null;
-  video: HTMLVideoElement | null;
+  reel: Reel | null;
   gif: GifFeed | null;
   cleanup: () => void;
 };
@@ -857,34 +1041,25 @@ type MotionFeed = {
 async function motionFeedFor(piece: HangCapturePiece): Promise<MotionFeed> {
   const live = piece.media instanceof HTMLVideoElement ? piece.media : null;
   const mp4 = encodeVideoUrl(piece.work, live);
-  if (mp4) {
-    const clone = await videoForEncode(mp4, live);
-    if (clone) {
-      return {
-        still: null,
-        video: clone.video,
-        gif: null,
-        cleanup: clone.cleanup,
-      };
+  const moving = Boolean(live) || isVideoWork(piece.work);
+  if (moving && mp4) {
+    const reel = await openReel(mp4);
+    if (reel) {
+      const still = await stillSource(piece);
+      return { still, reel, gif: null, cleanup: () => reel.dispose() };
     }
   }
-  if (!live) {
+  if (!moving) {
     const gifUrl = gifUrlFor(piece.work);
     if (gifUrl) {
       const gif = await decodeGifFeed(gifUrl);
       if (gif) {
-        return { still: gif.bitmaps[0], video: null, gif, cleanup: gif.cleanup };
+        return { still: gif.bitmaps[0], reel: null, gif, cleanup: gif.cleanup };
       }
     }
   }
   const still = await stillSource(piece);
-  return { still, video: live, gif: null, cleanup: () => {} };
-}
-
-function feedAt(feed: MotionFeed, time: number): Source | null {
-  if (feed.gif) return gifBitmapAt(feed.gif, time);
-  if (feed.video) return feed.video;
-  return feed.still;
+  return { still, reel: null, gif: null, cleanup: () => {} };
 }
 
 async function captureHangVideo(opts: {
@@ -896,10 +1071,18 @@ async function captureHangVideo(opts: {
   pieces: HangCapturePiece[];
   filename: string;
   wallPaper?: CanvasImageSource | null;
-  deepMat?: boolean;
+  matDepth?: 0 | 1 | 2;
+  matColor?: string | null;
   wallEl?: HTMLElement | null;
-}): Promise<void> {
-  const { wallColor, hang, step, pieces, wallPaper, deepMat, wallEl } = opts;
+  /** Rows in the hang. Above 1, the export keeps the stack's own proportion. */
+  rows?: number;
+  /** How the picture sits in the opening. 1 fills it; above 1 crops; below 1 shows more mat. */
+  fit?: number;
+  onProgress?: (progress: HangEncodeProgress) => void;
+}): Promise<HangFile> {
+  const { wallColor, hang, step, pieces, wallPaper, matDepth, matColor, wallEl } = opts;
+  const rows = opts.rows && opts.rows > 1 ? opts.rows : 1;
+  const fit = opts.fit && opts.fit > 0 ? opts.fit : 1;
   const frameTone = resolveFrameTone(opts.frameTone, opts.pale);
   const audioQ = new Quality({ bitrate: 192_000, bitrateMode: 'constant' });
   if (!(await canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 44100, quality: audioQ }))) {
@@ -907,9 +1090,13 @@ async function captureHangVideo(opts: {
   }
 
   const draft =
-    (wallEl && measureFromWall(wallEl, MAX_VIDEO_EDGE, MAX_VIDEO_EDGE)) ||
-    computeLayout(pieces, hang, step, MAX_VIDEO_EDGE, MAX_VIDEO_EDGE, deepMat);
-  const size = await ensureEncodeSize(draft.canvasW, draft.canvasH);
+    rows > 1
+      ? stackedLayout(wallEl, rows, { long: MAX_VIDEO_EDGE, pixels: Infinity })
+      : presentExport(
+          (wallEl && measureFromWall(wallEl, MAX_VIDEO_EDGE, MAX_VIDEO_EDGE)) ||
+            computeLayout(pieces, hang, step, MAX_VIDEO_EDGE, MAX_VIDEO_EDGE, matDepth),
+        );
+  const size = await ensureEncodeSize(draft.canvasW, draft.canvasH, rows);
   const layout =
     size.w === draft.canvasW && size.h === draft.canvasH
       ? draft
@@ -923,32 +1110,47 @@ async function captureHangVideo(opts: {
   ctx.imageSmoothingQuality = 'high';
 
   const feeds = await Promise.all(pieces.map((p) => motionFeedFor(p)));
-  const missing = pieces.find((p, i) => !feedAt(feeds[i], 0) && !feeds[i].still);
-  if (missing) {
+  const unread = pieces.find((p, i) => {
+    const moving = p.media instanceof HTMLVideoElement || isVideoWork(p.work);
+    return moving && !feeds[i].reel;
+  });
+  const missing = pieces.find((p, i) => {
+    const feed = feeds[i];
+    return !feed.reel && !feed.gif && !feed.still;
+  });
+  if (unread || missing) {
     feeds.forEach((f) => f.cleanup());
-    throw new Error(`Could not capture “${missing.work.title}” for this hang.`);
+    const work = (unread ?? missing)!.work;
+    throw new Error(
+      unread
+        ? `Could not record “${work.title}”. The film could not be read for this hang.`
+        : `Could not capture “${work.title}” for this hang.`,
+    );
   }
 
-  const videos = feeds.map((f) => f.video).filter((v): v is HTMLVideoElement => Boolean(v));
-  const durs = await Promise.all([
-    ...videos.map((v) => videoDuration(v)),
-    ...feeds.map((f) => f.gif?.duration ?? 0),
-  ]);
+  const durs = feeds.map((f) => f.reel?.duration || f.gif?.duration || 0);
   const declared = pieces.map((p, i) => {
-    if (!feeds[i].video && !feeds[i].gif) return 0;
-    return snapFps(p.work.nativeFps || feeds[i].gif?.fps || 0);
+    const feed = feeds[i];
+    if (!feed.reel && !feed.gif) return 0;
+    if (p.work.nativeFps && p.work.nativeFps > 0) return snapFps(p.work.nativeFps);
+    if (feed.gif?.fps) return feed.gif.fps;
+    return feed.reel?.fps || 24;
   });
   const movingRates = declared.filter((n) => n > 0);
   const uniqueRates = [...new Set(movingRates)];
   const fps = uniqueRates.length === 1 ? uniqueRates[0] : uniqueRates[0] || 24;
-  const freezeVideo = feeds.map((f, i) => {
-    if (!f.video) return false;
+  const freeze = feeds.map((f, i) => {
+    if (!f.reel) return false;
     const rate = declared[i] || fps;
     if (uniqueRates.length <= 1) return false;
-    const first = feeds.findIndex((x) => x.video);
+    const first = feeds.findIndex((x) => x.reel);
     return i !== first && rate !== fps;
   });
-  const seconds = hangSeconds(durs);
+  const measured = hangSeconds(durs);
+  const seconds = cutSeconds(
+    pieces.map((p, i) => (feeds[i].reel || feeds[i].gif ? p.work.nativeSeconds : undefined)),
+    measured,
+  );
   const frameCount = Math.max(1, Math.round(seconds * fps));
   const duration = frameCount / fps;
   const bitrate =
@@ -984,26 +1186,38 @@ async function captureHangVideo(opts: {
     await output.start();
     await audioSource.add(silentStereo(duration));
 
-    videos.forEach((v) => {
-      v.pause();
-      v.muted = true;
+    const readers = feeds.map((f, idx) => {
+      if (!f.reel || freeze[idx]) return null;
+      return f.reel.sink
+        .canvasesAtTimestamps(loopedTimestamps(f.reel.duration, frameCount, fps))
+        [Symbol.asyncIterator]();
     });
 
+    paintHang(ctx, layout, pieces, feeds.map((f) => f.still), wallColor, frameTone, wallPaper, fit, matColor);
+    const plate = document.createElement('canvas');
+    plate.width = canvas.width;
+    plate.height = canvas.height;
+    const plateCtx = plate.getContext('2d');
+    if (!plateCtx) throw new Error('Canvas unavailable');
+    plateCtx.drawImage(canvas, 0, 0);
+
+    opts.onProgress?.({ fps, frame: 0, frameCount });
     for (let i = 0; i < frameCount; i++) {
       const t = i / fps;
-      await Promise.all(
-        feeds.map((f, idx) => {
-          if (!f.video || freezeVideo[idx]) return Promise.resolve();
-          return seekVideo(f.video, t, fps);
+      const sources = await Promise.all(
+        feeds.map(async (f, idx) => {
+          if (f.gif) return gifBitmapAt(f.gif, t);
+          const reader = readers[idx];
+          if (!reader) return f.still;
+          const next = await reader.next();
+          return (next.value?.canvas as Source | undefined) ?? f.still;
         }),
       );
-      const sources = feeds.map((f, idx) => {
-        if (freezeVideo[idx]) return f.still ?? f.video;
-        return feedAt(f, t) ?? f.still;
-      });
-      paintHang(ctx, layout, pieces, sources, wallColor, frameTone, wallPaper);
+      ctx.drawImage(plate, 0, 0);
+      paintOpenings(ctx, layout, pieces, sources, fit);
       const key = i === 0 || i % Math.max(1, fps * keyEvery) === 0;
       await videoSource.add(t, 1 / fps, key ? { keyFrame: true } : undefined);
+      opts.onProgress?.({ fps, frame: i + 1, frameCount });
     }
 
     await output.finalize();
@@ -1021,7 +1235,7 @@ async function captureHangVideo(opts: {
   const buffer = target.buffer;
   if (!buffer || !buffer.byteLength) throw new Error('Encode produced an empty file');
   const base = opts.filename.replace(/\.(jpg|jpeg|png|mp4|webm)$/i, '');
-  saveBlob(new Blob([buffer], { type: 'video/mp4' }), `${base}.mp4`);
+  return { blob: new Blob([buffer], { type: 'video/mp4' }), filename: `${base}.mp4` };
 }
 
 export async function captureHang(opts: {
@@ -1033,21 +1247,54 @@ export async function captureHang(opts: {
   pieces: HangCapturePiece[];
   filename: string;
   wallPaper?: CanvasImageSource | null;
-  deepMat?: boolean;
+  matDepth?: 0 | 1 | 2;
+  matColor?: string | null;
   wallEl?: HTMLElement | null;
-}): Promise<void> {
-  const { wallColor, hang, step, pieces, filename, wallPaper, deepMat, wallEl } = opts;
+  /** Rows in the hang. Above 1, the export keeps the stack's own proportion. */
+  rows?: number;
+  /** How the picture sits in the opening. 1 fills it; above 1 crops; below 1 shows more mat. */
+  fit?: number;
+  onProgress?: (progress: HangEncodeProgress) => void;
+}): Promise<HangFile> {
+  const { wallColor, hang, step, pieces, filename, wallPaper, matDepth, matColor, wallEl } = opts;
+  const rows = opts.rows && opts.rows > 1 ? opts.rows : 1;
+  const fit = opts.fit && opts.fit > 0 ? opts.fit : 1;
   const frameTone = resolveFrameTone(opts.frameTone, opts.pale);
   if (!pieces.length) throw new Error('Nothing hung');
 
   if (hangHasMotion(pieces)) {
-    await captureHangVideo(opts);
-    return;
+    return captureHangVideo(opts);
   }
 
-  const layout =
-    (wallEl && measureFromWall(wallEl, MAX_STILL_EDGE, MAX_STILL_EDGE)) ||
-    computeLayout(pieces, hang, step, MAX_STILL_EDGE, MAX_STILL_EDGE, deepMat);
+  const phone = hangSaveIsPhone();
+  const edge = phone ? 3072 : MAX_STILL_EDGE;
+  let layout =
+    rows > 1
+      ? stackedLayout(
+          wallEl,
+          rows,
+          phone
+            ? { long: 3072, pixels: 8_000_000, minLong: 2048 }
+            : { long: MAX_STILL_EDGE, pixels: STILL_PIXELS },
+        )
+      : presentExport(
+          (wallEl && measureFromWall(wallEl, edge, edge)) ||
+            computeLayout(pieces, hang, step, edge, edge, matDepth),
+        );
+  if (rows === 1 && phone) {
+    const long = () => Math.max(layout.canvasW, layout.canvasH);
+    if (long() > 3072) layout = scaleLayout(layout, 3072 / long());
+    layout = fitPixelBudget(layout, 8_000_000);
+    if (long() < 2048) {
+      const grown = scaleLayout(layout, 2048 / long());
+      if (grown.canvasW * grown.canvasH <= 8_000_000 && Math.max(grown.canvasW, grown.canvasH) <= 3072) {
+        layout = grown;
+      }
+    }
+    if (layout.canvasW / layout.canvasH > 2) layout = scaleLayout(layout, (layout.canvasH * 2) / layout.canvasW);
+  } else if (rows === 1) {
+    layout = fitPixelBudget(layout, STILL_PIXELS);
+  }
   const canvas = document.createElement('canvas');
   canvas.width = layout.canvasW;
   canvas.height = layout.canvasH;
@@ -1055,15 +1302,29 @@ export async function captureHang(opts: {
   if (!ctx) throw new Error('Canvas unavailable');
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  const sources = await Promise.all(pieces.map((p) => sourceFor(p)));
-  paintHang(ctx, layout, pieces, sources, wallColor, frameTone, wallPaper);
+  const sources: (Source | null)[] = [];
+  for (const piece of pieces) {
+    const src = await loadHangStill(piece.work);
+    if (!src) throw new Error(`Could not load ${piece.work.title}. Try Save again.`);
+    sources.push(src);
+  }
+  paintHang(ctx, layout, pieces, sources, wallColor, frameTone, wallPaper, fit, matColor);
 
   const blob = await new Promise<Blob>((resolve, reject) => {
+    const timer = window.setTimeout(
+      () => reject(new Error('This phone could not finish the picture. Try Save again.')),
+      25_000,
+    );
     canvas.toBlob(
-      (b) => (b ? resolve(b) : reject(new Error('Encode failed'))),
+      (b) => {
+        window.clearTimeout(timer);
+        if (b) resolve(b);
+        else reject(new Error('Encode failed'));
+      },
       'image/jpeg',
       0.92,
     );
   });
-  saveBlob(blob, filename);
+  const stillName = /\.jpe?g$/i.test(filename) ? filename : `${filename.replace(/\.(png|mp4|webm)$/i, '')}.jpg`;
+  return { blob, filename: stillName };
 }

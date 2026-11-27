@@ -72,7 +72,7 @@ const COLLECTIONS = [
     contract: '0xa4f73c689f977a27f7f99cd1cdc9054793554730',
     chain: 'ethereum',
     openSeaSlug: 'the-void',
-    openSeaCollection: 'https://opensea.io/collection/the-void',
+    openSeaCollection: 'https://opensea.io/collection/the-void-nikxname',
     openSeaContract:
       'https://opensea.io/assets/ethereum/0xa4f73c689f977a27f7f99cd1cdc9054793554730',
     rasterUrl: 'https://www.raster.art/artwork/the-void-by-nikxname?sort=listing',

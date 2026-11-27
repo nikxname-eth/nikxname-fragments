@@ -3,7 +3,7 @@ import { ManifoldConnect } from './ManifoldConnect';
 import { WalletButton } from './WalletButton';
 
 import { useWallet } from '../providers/WalletProvider';
-import { ON_THE_BLOCK_URL } from '../config/house';
+
 
 type Props = {
   dark: boolean;
@@ -167,10 +167,6 @@ export function SiteNav({
         </div>
 
         <div className="nav-right">
-          <a className="nav-live is-live" href={ON_THE_BLOCK_URL} aria-label="Auction · Voices Of Time">
-            <span className="nav-live-dot" aria-hidden="true" />
-            Auction
-          </a>
           <motion.button
             type="button"
             className={`nav-utility-toggle nav-theme-toggle${themeClass}`}

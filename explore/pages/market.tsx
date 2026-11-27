@@ -5,6 +5,7 @@ import { NIKX_CONTRACTS } from '../lib/contracts';
 import { editionIdentity } from '../lib/editionIdentity';
 import { buildOffer, nowStart } from '../lib/seaport/build';
 import {
+  balanceOf1155,
   getCounter,
   getOrderStatus,
   ownerOf721,
@@ -13,7 +14,9 @@ import {
 } from '../lib/seaport/client';
 import { jsonComponents, parseComponents } from '../lib/seaport/codec';
 import { OPENSEA_CONDUIT, SEAPORT_1_6, WETH } from '../lib/seaport/constants';
-import { listingPriceWei } from '../lib/seaport/validate';
+import { AcquisitionThanks } from '../components/AcquisitionThanks';
+import { CollectorFold } from '../components/CollectorFold';
+import { assertListing, listingPriceWei } from '../lib/seaport/validate';
 import {
   ensureChain,
   fulfillCalldata,
@@ -23,6 +26,7 @@ import {
   wethDepositCalldata,
 } from '../lib/seaport/wallet';
 import { ARTIST_MINT_WALLET } from '../lib/collectors';
+import { ThemeGlyph } from '../components/Marks';
 
 type DeskWork = {
   id: string;
@@ -47,14 +51,13 @@ type DeskWork = {
   copies?: number;
 };
 
-type SaleFilter = 'all' | 'listed' | 'unlisted' | 'buy-now' | 'auction';
+type SaleFilter = 'all' | 'listed' | 'unlisted' | 'buy-now';
 
 const SALE_FILTERS: { id: SaleFilter; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'listed', label: 'Listed' },
   { id: 'unlisted', label: 'Unlisted' },
   { id: 'buy-now', label: 'Buy now' },
-  { id: 'auction', label: 'Auction' },
 ];
 
 function nowSec() {
@@ -118,8 +121,10 @@ export default function MarketPage() {
   const [flags, setFlags] = useState<Flags | null>(null);
   const [wallet, setWallet] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  const [acquired, setAcquired] = useState<{ title: string; id: string } | null>(null);
   const [busy, setBusy] = useState('');
   const [offerAmt, setOfferAmt] = useState<Record<string, string>>({});
+  const [arm, setArm] = useState<{ id: string; kind: 'buy' | 'offer' } | null>(null);
   const [saleFilter, setSaleFilter] = useState<SaleFilter>('all');
   const [collectionFilter, setCollectionFilter] = useState('all');
 
@@ -146,18 +151,15 @@ export default function MarketPage() {
       if (saleFilter === 'listed') return isListed(w, now);
       if (saleFilter === 'unlisted') return !isListed(w, now);
       if (saleFilter === 'buy-now') return isLiveListing(w, now);
-      if (saleFilter === 'auction') return isAuction(w, now);
       return true;
     });
   }, [collapsed, saleFilter, collectionFilter]);
   const grouped = useMemo(() => {
     const now = nowSec();
     const listed = visible.filter((w) => isListed(w, now));
-    const auction = visible.filter((w) => isAuction(w, now) && !isListed(w, now));
-    const unlisted = visible.filter((w) => !isListed(w, now) && !isAuction(w, now));
+    const unlisted = visible.filter((w) => !isListed(w, now));
     return [
       { id: 'listed' as const, label: 'Listed', works: listed },
-      { id: 'auction' as const, label: 'Auction', works: auction },
       { id: 'unlisted' as const, label: 'Unlisted', works: unlisted },
     ].filter((g) => g.works.length);
   }, [visible]);
@@ -187,6 +189,9 @@ export default function MarketPage() {
       await ensureChain(eth, chainId);
       const detail = await fetch(`/api/market/orders?work=${encodeURIComponent(w.id)}`).then((r) => r.json());
       const c = parseComponents(detail.listing.parameters);
+      if (assertListing(c, w.chain === 'base' ? 'base' : 'ethereum')) {
+        throw new Error('This studio listing is closed.');
+      }
       const status = await getOrderStatus(w.chain, w.listing.orderHash);
       const counter = await getCounter(w.chain, c.offerer);
       if (status.isCancelled || status.totalFilled > 0n || counter !== c.counter) {
@@ -195,12 +200,16 @@ export default function MarketPage() {
       const now = Math.floor(Date.now() / 1000);
       if (Number(c.startTime) > now) throw new Error('This release has not opened yet.');
       if (Number(c.endTime) < now) throw new Error('This listing has ended.');
-      if (w.standard === 'erc721') {
+      const qty = c.offer[0]?.startAmount ?? 1n;
+      if (w.standard === 'erc1155') {
+        const bal = await balanceOf1155(w.chain, w.contract, ARTIST_MINT_WALLET, BigInt(w.tokenId));
+        if (bal < qty) throw new Error('No longer in the studio.');
+      } else {
         const owner = await ownerOf721(w.chain, w.contract, BigInt(w.tokenId));
         if (owner.toLowerCase() !== ARTIST_MINT_WALLET) throw new Error('No longer in the studio.');
       }
       const value = listingPriceWei(c);
-      setNote('Confirm in your wallet…');
+      setNote(`Confirm in your wallet. You pay ${w.listing.priceEth} ETH for ${w.title}. It goes to the studio wallet.`);
       const txHash = await sendTx(
         eth,
         wallet as `0x${string}`,
@@ -213,7 +222,8 @@ export default function MarketPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderHash: w.listing.orderHash, txHash }),
       });
-      setNote(`Purchased ${w.title}.`);
+      setAcquired({ title: w.title, id: w.id });
+      setNote('');
       await load();
     } catch (err) {
       setNote(err instanceof Error ? err.message : 'Purchase failed.');
@@ -274,7 +284,9 @@ export default function MarketPage() {
         startTime: start,
         endTime: start + 7n * 24n * 3600n,
       });
-      setNote('Sign the Seaport offer…');
+      setNote(
+        `Confirm in your wallet. This offer is ${amt} WETH for ${w.title}, for 7 days. It does not list any other work.`,
+      );
       const seaportSig = await signOrderComponents(eth, from, components, chainId);
       const res = await fetch('/api/market/orders', {
         method: 'POST',
@@ -306,6 +318,8 @@ export default function MarketPage() {
           name="description"
           content="Buy and offer on unsold Nikxname works. Settles on-chain through Seaport. This site does not hold the work or your ETH."
         />
+        <meta name="robots" content="noindex,follow" />
+        <link rel="canonical" href="https://explore.nikxart.xyz/marche" />
       </Head>
       <div className={`ex${dark ? '' : ' theme-light'}`}>
         <header className="ex-nav">
@@ -313,9 +327,17 @@ export default function MarketPage() {
             <a className="ex-mark" href="https://nikxart.xyz">
               Nikxname
             </a>
-            <a className="ex-nav-link" href="/">
-              Explore
-            </a>
+            <nav className="ex-nav-links" aria-label="Primary">
+              <a className="ex-nav-link" href="/">
+                Explore
+              </a>
+              <a className="ex-nav-link ex-nav-who" href="/who">
+                Who?
+              </a>
+              <a className="ex-nav-link" href="/marche">
+                Marché
+              </a>
+            </nav>
           </div>
           <div className="ex-nav-right">
             <button
@@ -324,7 +346,7 @@ export default function MarketPage() {
               onClick={() => setDark((v) => !v)}
               aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {dark ? '☀' : '☾'}
+              <ThemeGlyph dark={dark} />
             </button>
             <a className="ex-nav-garden" href="/garden">
               Garden
@@ -340,8 +362,9 @@ export default function MarketPage() {
             You pay network gas. There is no OpenSea fee on this desk.
           </p>
           <p className="ex-series-desc">
-            Turning off Public Buy hides the button on this site. A listing already signed still
-            settles on-chain until the artist Cancels it.
+            Public Buy opens payment on this desk. The book can hold a listing before that.
+            The signature stays in the book until Public Buy is on and the sale window has started.
+            Cancel is what retires a live ask. Each ask is a single ETH payment to the studio.
           </p>
         </section>
 
@@ -353,6 +376,9 @@ export default function MarketPage() {
           ) : (
             <p className="ex-atelier-note">{wallet.slice(0, 6)}…{wallet.slice(-4)}</p>
           )}
+          {acquired ? (
+            <AcquisitionThanks title={acquired.title} homeId={acquired.id} wallet={wallet} />
+          ) : null}
           {note ? <p className="ex-atelier-note">{note}</p> : null}
           <div className="ex-market-filters" role="tablist" aria-label="Sale status">
             {SALE_FILTERS.map((f) => (
@@ -434,8 +460,21 @@ export default function MarketPage() {
                       </div>
                       <span className="ex-desk-price">
                         {live && flags?.publicBuyEnabled ? (
-                          <button type="button" disabled={busy === w.id} onClick={() => void buy(w)}>
-                            {busy === w.id ? '…' : 'Buy now'}
+                          <button
+                            type="button"
+                            disabled={busy === w.id}
+                            onClick={() => {
+                              if (arm?.id === w.id && arm.kind === 'buy') {
+                                void buy(w);
+                                return;
+                              }
+                              setArm({ id: w.id, kind: 'buy' });
+                              setNote(
+                                `Pay ${w.listing!.priceEth} ETH on the Marché for ${w.title}. Token ${w.tokenId} on ${w.chain === 'base' ? 'Base' : 'Ethereum'}. The ETH goes to the studio wallet ${ARTIST_MINT_WALLET}. This payment does not approve a contract.`,
+                              );
+                            }}
+                          >
+                            {busy === w.id ? '…' : arm?.id === w.id && arm.kind === 'buy' ? 'Pay on the Marché' : 'Buy now'}
                           </button>
                         ) : null}
                         {offersOpen ? (
@@ -444,10 +483,33 @@ export default function MarketPage() {
                               inputMode="decimal"
                               placeholder="Offer ETH"
                               value={offerAmt[w.id] || ''}
-                              onChange={(e) => setOfferAmt((p) => ({ ...p, [w.id]: e.target.value }))}
+                              onChange={(e) => {
+                                setOfferAmt((p) => ({ ...p, [w.id]: e.target.value }));
+                                setArm((current) =>
+                                  current?.id === w.id && current.kind === 'offer' ? null : current,
+                                );
+                              }}
                             />
-                            <button type="button" disabled={busy === w.id} onClick={() => void offer(w)}>
-                              {busy === w.id ? '…' : 'Make offer'}
+                            <button
+                              type="button"
+                              disabled={busy === w.id}
+                              onClick={() => {
+                                const amt = offerAmt[w.id]?.trim();
+                                if (!amt) {
+                                  setNote('Set an offer in ETH.');
+                                  return;
+                                }
+                                if (arm?.id === w.id && arm.kind === 'offer') {
+                                  void offer(w);
+                                  return;
+                                }
+                                setArm({ id: w.id, kind: 'offer' });
+                                setNote(
+                                  `Offer ${amt} WETH for ${w.title}, for 7 days. A WETH approval, if asked, is only so this offer can settle. Signing does not list any other work.`,
+                                );
+                              }}
+                            >
+                              {busy === w.id ? '…' : arm?.id === w.id && arm.kind === 'offer' ? 'Sign offer' : 'Make offer'}
                             </button>
                           </>
                         ) : null}
@@ -463,7 +525,21 @@ export default function MarketPage() {
             <p className="ex-atelier-note">Public Buy is off. Listings can still be posted in Atelier.</p>
           ) : null}
         </div>
-        <footer className="ex-footer" />
+        <footer className="ex-footer">
+          <span className="ex-footer-copy">© 2026 Nikxname · Marché</span>
+          <div className="ex-footer-links">
+            <a href="/marche">Marché</a>
+            <a
+              href="https://x.com/nikxname"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="@nikxname on X, opens in a new tab"
+            >
+              X
+            </a>
+            <CollectorFold />
+          </div>
+        </footer>
       </div>
     </>
   );

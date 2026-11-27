@@ -11,6 +11,15 @@ export type OwnerResult = {
   source: string;
 };
 
+const KNOWN_HOLDERS: Record<string, string> = {
+  '0x38f55f77ce4087e1c3fbf4873fec69f2a2c2037e': 'Eyequeen',
+  '0x81c306bcdc036f334ef4fb8f85a8e6be730a0763': 'Nikxname',
+};
+
+function holderLabel(address: string): string {
+  return KNOWN_HOLDERS[address.toLowerCase()] || shortAddr(address);
+}
+
 function shortAddr(a: string): string {
   if (!a || a.length < 12) return a || '-';
   return `${a.slice(0, 6)}…${a.slice(-4)}`;
@@ -21,7 +30,27 @@ function explorerHref(chainId: number | undefined, address: string): string {
   return `https://etherscan.io/address/${address}`;
 }
 
+const ownerCache = new Map<string, { at: number; value: OwnerResult }>();
+const OWNER_TTL_MS = 45_000;
+
 export async function fetchTokenOwner(options: {
+  contract?: string;
+  tokenId?: number;
+  chainId?: number;
+  standard?: string;
+  signal?: AbortSignal;
+}): Promise<OwnerResult | null> {
+  const { contract, tokenId, chainId = 1, signal } = options;
+  if (!contract || tokenId == null) return null;
+  const key = `${chainId}:${contract.toLowerCase()}:${tokenId}`;
+  const hit = ownerCache.get(key);
+  if (hit && Date.now() - hit.at < OWNER_TTL_MS) return hit.value;
+  const value = await readTokenOwner(options);
+  if (value && !signal?.aborted) ownerCache.set(key, { at: Date.now(), value });
+  return value;
+}
+
+async function readTokenOwner(options: {
   contract?: string;
   tokenId?: number;
   chainId?: number;
@@ -47,7 +76,7 @@ export async function fetchTokenOwner(options: {
         const a = owners[0];
         return {
           address: a,
-          label: shortAddr(a),
+          label: holderLabel(a),
           href: explorerHref(chainId, a),
           source: 'alchemy',
         };
@@ -55,7 +84,7 @@ export async function fetchTokenOwner(options: {
       if (owners.length > 1) {
         return {
           address: owners[0],
-          label: `${shortAddr(owners[0])} +${owners.length - 1}`,
+          label: `${holderLabel(owners[0])} +${owners.length - 1}`,
           href: explorerHref(chainId, owners[0]),
           source: 'alchemy',
         };
@@ -95,7 +124,7 @@ export async function fetchTokenOwner(options: {
     if (/^0x0+$/i.test(addr)) return null;
     return {
       address: addr,
-      label: shortAddr(addr),
+      label: holderLabel(addr),
       href: explorerHref(chainId, addr),
       source: 'rpc',
     };

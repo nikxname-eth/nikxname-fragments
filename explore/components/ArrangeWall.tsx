@@ -1,29 +1,103 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import type { ExploreWork } from '../config/catalog';
+import { getBlossomCanvasWork, type ExploreWork } from '../config/catalog';
 import {
   catalogueThumbUrl,
   defaultTierId,
-  HI_LONG_EDGE,
   isVideoWork,
   lowerTierId,
   mediaTiersFor,
-  stillMasterUrl,
-  theatreStillUrl,
   type MediaTierId,
 } from '../lib/mediaUrl';
-import { captureHang } from '../lib/captureHang';
+import { captureHang, deliverHangFile, deliverPhoneFiles, downloadPreparedFile, hangSaveIsPhone, stagePhoneVideo, type HangFile } from '../lib/captureHang';
+import { isUploadWork, useDeviceUploads } from '../lib/fieldUploads';
+import { hangFor } from '../lib/hang';
+import { largestRowSum, layoutFor, readWallLayouts, writeWallLayout } from '../lib/hang-layouts';
+import { HangLayoutPicker } from './HangLayoutPicker';
 import { frameCssVars, type FrameTone } from '../lib/frameFinish';
+import { PAPER_IDS, type GardenWall } from '../lib/gardenWalls';
+import { PAINT_LIBRARY } from '../lib/paintLibrary';
 import { LookBook } from './LookBook';
+import { WayArrow } from './Marks';
+import { SitLine } from './SitLine';
+import { matchWall } from '../lib/wallMatch';
 
-const WALL_PAPERS: { id: string; name: string; src: string; hex: string; pale: boolean }[] = [
+type WallPaper = {
+  id: string;
+  name: string;
+  src?: string;
+  fill?: string;
+  hex: string;
+  pale: boolean;
+};
+
+export const WALL_PAPERS: WallPaper[] = [
   { id: 'linen', name: 'Linen', src: '/garden/walls/linen.webp', hex: '#e6ded0', pale: true },
   { id: 'plaster', name: 'Plaster', src: '/garden/walls/plaster.webp', hex: '#d2ccc2', pale: true },
   { id: 'clay', name: 'Clay wash', src: '/garden/walls/clay.webp', hex: '#c4b09a', pale: true },
   { id: 'slate', name: 'Slate lime', src: '/garden/walls/slate.webp', hex: '#4a4e54', pale: false },
   { id: 'charcoal', name: 'Charcoal', src: '/garden/walls/charcoal.webp', hex: '#1a1c20', pale: false },
   { id: 'umber', name: 'Umber', src: '/garden/walls/umber.webp', hex: '#3a342e', pale: false },
+  {
+    id: 'air',
+    name: 'Air',
+    hex: '#e7eef6',
+    pale: true,
+    fill: 'linear-gradient(180deg, #f7f5f0 0%, #e7eef6 100%)',
+  },
+  {
+    id: 'klein',
+    name: 'Klein',
+    hex: '#002fa7',
+    pale: false,
+    fill: 'linear-gradient(165deg, #00124e 0%, #002fa7 46%, #0c1a4a 100%)',
+  },
+  {
+    id: 'wine',
+    name: 'Wine',
+    hex: '#5c102c',
+    pale: false,
+    fill: 'linear-gradient(165deg, #2a0814 0%, #6e1834 48%, #1a060e 100%)',
+  },
+  {
+    id: 'lacquer',
+    name: 'Lacquer',
+    hex: '#530C12',
+    pale: false,
+    fill: 'linear-gradient(165deg, #2C0609 0%, #6B121B 44%, #170506 100%)',
+  },
 ];
+
+const TUCKED_PAPERS = ['plaster', 'charcoal', 'wine'];
+
+function gradientPlate(fill: string): HTMLCanvasElement | null {
+  const matched = fill.match(/linear-gradient\(([-\d.]+)deg,\s*(.+)\)/);
+  if (!matched) return null;
+  const stops = [...matched[2].matchAll(/(#[0-9a-fA-F]{3,8})\s+([\d.]+)%/g)];
+  if (stops.length < 2) return null;
+  const plate = document.createElement('canvas');
+  plate.width = 720;
+  plate.height = 720;
+  const ctx = plate.getContext('2d');
+  if (!ctx) return null;
+  const rad = ((Number(matched[1]) - 90) * Math.PI) / 180;
+  const x = Math.cos(rad);
+  const y = Math.sin(rad);
+  const wash = ctx.createLinearGradient(360 - x * 360, 360 - y * 360, 360 + x * 360, 360 + y * 360);
+  for (const stop of stops) wash.addColorStop(Number(stop[2]) / 100, stop[1]);
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, 720, 720);
+  return plate;
+}
+
+export function paperStyle(p: WallPaper): React.CSSProperties {
+  return {
+    backgroundColor: p.hex,
+    backgroundImage: p.fill || (p.src ? `url(${p.src})` : undefined),
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+  };
+}
 
 const WALLS = [
   '#0e0f12',
@@ -107,6 +181,19 @@ const PAINT_CHART: { name: string; hex: string }[][] = [
     { name: 'Deep Crimson', hex: '#4A0C16' },
   ],
   [
+    { name: 'Shell', hex: '#FBF6F4' },
+    { name: 'Blush Red', hex: '#F6D4CE' },
+    { name: 'Coral Dust', hex: '#E8A49C' },
+    { name: 'Rose Lacquer', hex: '#D06868' },
+    { name: 'Carmine', hex: '#902730' },
+    { name: 'Lacquer', hex: '#780F1B' },
+    { name: 'Deep Lacquer', hex: '#630B15' },
+    { name: 'Garnet', hex: '#4E0811' },
+    { name: 'Ruby Night', hex: '#39060C' },
+    { name: 'Oxblood', hex: '#260509' },
+    { name: 'Ember', hex: '#150305' },
+  ],
+  [
     { name: 'Peignoir', hex: '#D8CCD0' },
     { name: 'Calluna', hex: '#C4B4BC' },
     { name: 'Crocus', hex: '#A07C90' },
@@ -120,6 +207,19 @@ const PAINT_CHART: { name: string; hex: string }[][] = [
     { name: 'Paean Black', hex: '#24181E' },
   ],
   [
+    { name: 'Blush', hex: '#F8F1F3' },
+    { name: 'Rose Mist', hex: '#F0D5DC' },
+    { name: 'Pale Claret', hex: '#E2A8B8' },
+    { name: 'Rosewood', hex: '#C46A84' },
+    { name: 'Claret', hex: '#9A3054' },
+    { name: 'Wine', hex: '#7A1838' },
+    { name: 'Deep Wine', hex: '#5C102C' },
+    { name: 'Bordeaux', hex: '#420C20' },
+    { name: 'Cellar', hex: '#2E0816' },
+    { name: 'Night Wine', hex: '#1C040E' },
+    { name: 'Vault', hex: '#120308' },
+  ],
+  [
     { name: 'Borrowed Light', hex: '#D4DCE4' },
     { name: 'Parma Gray', hex: '#B0BCC8' },
     { name: 'Light Blue', hex: '#8CA4B8' },
@@ -131,6 +231,19 @@ const PAINT_CHART: { name: string; hex: string }[][] = [
     { name: 'Drawing Room Blue', hex: '#22304C' },
     { name: 'Hague Blue', hex: '#223038' },
     { name: 'Naval', hex: '#1C2A36' },
+  ],
+  [
+    { name: 'Ice', hex: '#F3F6FC' },
+    { name: 'Air Blue', hex: '#E3EBF8' },
+    { name: 'Pale Royal', hex: '#C5D4F4' },
+    { name: 'Cornflower', hex: '#9BB4EA' },
+    { name: 'Delft', hex: '#6E8CDE' },
+    { name: 'Royal', hex: '#3E5ED4' },
+    { name: 'Banner Blue', hex: '#1E3CB8' },
+    { name: 'Klein Blue', hex: '#002FA7' },
+    { name: 'Night Royal', hex: '#001C78' },
+    { name: 'Ink Blue', hex: '#001048' },
+    { name: 'Abyss', hex: '#000614' },
   ],
   [
     { name: 'Sea Salt', hex: '#C8D0C8' },
@@ -186,7 +299,7 @@ const PAINT_CHART: { name: string; hex: string }[][] = [
   ],
 ];
 
-const PAINTS = PAINT_CHART.flat();
+const PAINTS = [...PAINT_CHART.flat(), ...PAINT_LIBRARY.flat()];
 
 function sameHex(a: string, b: string) {
   return a.replace('#', '').toLowerCase() === b.replace('#', '').toLowerCase();
@@ -201,13 +314,98 @@ function isPaleHex(hex: string) {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255 > 0.52;
 }
 
+function channelLuma(channel: number) {
+  const s = channel / 255;
+  return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+}
+
+function relativeLuminance(hex: string) {
+  const n = hex.replace('#', '');
+  const rgb = [0, 2, 4].map((at) => parseInt(n.slice(at, at + 2), 16));
+  return 0.2126 * channelLuma(rgb[0]) + 0.7152 * channelLuma(rgb[1]) + 0.0722 * channelLuma(rgb[2]);
+}
+
+function contrastLuma(a: number, b: number) {
+  const lighter = Math.max(a, b);
+  const darker = Math.min(a, b);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function hexRgb(hex: string) {
+  const n = hex.replace('#', '');
+  return [0, 2, 4].map((at) => parseInt(n.slice(at, at + 2), 16));
+}
+
+function rgbLuma(rgb: number[]) {
+  return 0.2126 * channelLuma(rgb[0]) + 0.7152 * channelLuma(rgb[1]) + 0.0722 * channelLuma(rgb[2]);
+}
+
+function mixRgb(fg: number[], bg: number[], alpha: number) {
+  return fg.map((channel, i) => Math.round(channel * alpha + bg[i] * (1 - alpha)));
+}
+
+function alphaFor(fg: number[], bg: number[], start: number, floor: number) {
+  const bgL = rgbLuma(bg);
+  let alpha = start;
+  for (let step = Math.round(start * 100); step <= 100; step += 1) {
+    alpha = step / 100;
+    if (contrastLuma(rgbLuma(mixRgb(fg, bg, alpha)), bgL) >= floor) break;
+  }
+  return alpha;
+}
+
+const INK_LIGHT = '#f4f1ec';
+const INK_DARK = '#1c1a20';
+const INK_LIGHT_L = relativeLuminance(INK_LIGHT);
+const INK_DARK_L = relativeLuminance(INK_DARK);
+
+function uiSurface(hex: string) {
+  const luma = relativeLuminance(hex);
+  const lightScore = contrastLuma(luma, INK_LIGHT_L);
+  const darkScore = contrastLuma(luma, INK_DARK_L);
+  let lightInk = luma < 0.4;
+  if (luma >= 0.3 && luma <= 0.5) lightInk = lightScore >= darkScore;
+  const ink = lightInk ? '244,241,236' : '28,26,32';
+  const opposite = lightInk ? '28,26,32' : '244,241,236';
+  const inkRgb = lightInk ? [244, 241, 236] : [28, 26, 32];
+  const surface = hexRgb(hex);
+  const soft = alphaFor(inkRgb, surface, 0.72, 4.5);
+  const line = alphaFor(inkRgb, surface, 0.38, 3);
+  return {
+    ['--ui-ink' as string]: lightInk ? INK_LIGHT : INK_DARK,
+    ['--ui-ink-soft' as string]: `rgba(${ink},${soft})`,
+    ['--ui-line' as string]: `rgba(${ink},${line})`,
+    ['--ui-fill' as string]: `rgba(${opposite},.10)`,
+    ['--ui-shadow' as string]: luma >= 0.3 && luma <= 0.5 ? `0 0 1px rgba(${opposite},.30)` : 'none',
+  };
+}
+
+export type KeptWallDraft = {
+  id?: string;
+  frames: 2 | 3 | 4 | 5;
+  workIds: string[];
+  wall: string;
+  paper: GardenWall['paper'];
+  frame: FrameTone;
+  hang: number;
+};
+
 type Props = {
   works: ExploreWork[];
   catalogue?: ExploreWork[];
   seed?: ExploreWork | ExploreWork[] | null;
+  recall?: (GardenWall & { works: ExploreWork[] }) | null;
+  locked?: boolean;
+  onKeep?: (draft: KeptWallDraft) => Promise<string | void>;
+  startFrames?: HangCount;
+  name?: string;
   onClose: () => void;
   onObserve?: (work: ExploreWork) => void;
   closeLabel?: string;
+  /** Field desk: no Garden link. Wide screens keep the full bar; narrow screens use the room panel. */
+  sparse?: boolean;
+  /** Device pictures in the catalogue drawer. Off everywhere except the private desk. */
+  uploads?: boolean;
 };
 
 function workHangsMotion(work: ExploreWork | null | undefined): boolean {
@@ -241,58 +439,300 @@ function cover(work: ExploreWork, wide = false) {
   return (wide ? catalogueThumbUrl(raw, 900) : catalogueThumbUrl(raw, 280)) || raw;
 }
 
-function hangStill(work: ExploreWork) {
-  if (isVideoWork(work)) return cover(work, true);
-  if (work.motionUrl && workHangsMotion(work)) return work.motionUrl;
-  const raw = stillMasterUrl(work);
-  if (!raw) return cover(work, true);
-  if (/\.gif(\?|$)/i.test(raw) || raw.startsWith('blob:') || raw.startsWith('data:')) return raw;
-  return theatreStillUrl(raw, HI_LONG_EDGE) || raw;
+function hangSources(work: ExploreWork): string[] {
+  if (isUploadWork(work)) return [];
+  const hang = hangFor(work);
+  if (!hang) return [];
+  return [hang.url1280, hang.url];
 }
 
-function ratioProbe(work: ExploreWork) {
-  const raw = work.coverUrl || work.originCoverUrl || work.mediaUrl || '';
-  if (!raw) return '';
-  if (/\.gif(\?|$)/i.test(raw)) return catalogueThumbUrl(raw, 280) || raw;
-  return catalogueThumbUrl(raw, 96) || raw;
+function hangStill(work: ExploreWork, step = 0): string {
+  const sources = hangSources(work);
+  return sources[step] || '';
 }
 
-const HANGS: { n: 1 | 2 | 3; label: string }[] = [
-  { n: 1, label: 'Single' },
-  { n: 2, label: 'Diptych' },
-  { n: 3, label: 'Triptych' },
-];
+/** A fresh request for the same file, past a failed attempt the browser kept. */
+function withAgain(url: string, n: number): string {
+  if (!url || n <= 0 || url.startsWith('blob:') || url.startsWith('data:')) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}again=${n}`;
+}
+
+function ratioProbe(work: ExploreWork): string {
+  const still = hangSources(work).find((url) => !/\.gif(\?|$)/i.test(url));
+  return still ? catalogueThumbUrl(still, 96) || still : '';
+}
+
+type HangCount = 1 | 2 | 3 | 4 | 5;
+
+/** Diptych and triptych most often. A single, four, or five now and then. */
+const DRAW_COUNTS: HangCount[] = [2, 2, 2, 3, 3, 3, 4, 1, 5];
+
+function shuffleWorks(list: ExploreWork[]): ExploreWork[] {
+  const next = [...list];
+  for (let i = next.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const held = next[i];
+    next[i] = next[j];
+    next[j] = held;
+  }
+  return next;
+}
+
+function canHang(work: ExploreWork): boolean {
+  if (isUploadWork(work)) return Boolean(work.mediaUrl);
+  if (hangSources(work).length > 0) return true;
+  return isVideoWork(work) && mediaTiersFor(work).some((tier) => tier.kind === 'video' && tier.url);
+}
+
+function drawArrangement(pool: ExploreWork[], avoid: Set<string>): ExploreWork[] | null {
+  const usable = pool.filter(canHang);
+  if (!usable.length) return null;
+  let count = DRAW_COUNTS[Math.floor(Math.random() * DRAW_COUNTS.length)];
+  if (usable.length < count) count = Math.min(usable.length, 3) as HangCount;
+  const bySeries = new Map<string, ExploreWork[]>();
+  for (const work of usable) {
+    const chapter = bySeries.get(work.seriesId) ?? [];
+    chapter.push(work);
+    bySeries.set(work.seriesId, chapter);
+  }
+  const chapters = [...bySeries.values()].filter((chapter) => chapter.length >= count);
+  const source =
+    Math.random() < 0.5 && chapters.length
+      ? chapters[Math.floor(Math.random() * chapters.length)]
+      : usable;
+  const fresh = source.filter((work) => !avoid.has(work.id));
+  const bag = fresh.length >= count ? fresh : source;
+  const picked: ExploreWork[] = [];
+  const seen = new Set<string>();
+  for (const work of shuffleWorks(bag)) {
+    if (seen.has(work.id)) continue;
+    seen.add(work.id);
+    picked.push(work);
+    if (picked.length === count) break;
+  }
+  return picked.length ? picked : null;
+}
 
 const FRAME_TONES: { id: FrameTone; label: string }[] = [
   { id: 'dark', label: 'Dark' },
   { id: 'med', label: 'Med' },
   { id: 'light', label: 'Light' },
+  { id: 'silver', label: 'Silver' },
+  { id: 'gold', label: 'Gold' },
 ];
 
-function HangGlyph({ n }: { n: 1 | 2 | 3 }) {
-  return (
-    <span className="ex-arrange-hang-glyph" aria-hidden>
-      {Array.from({ length: n }, (_, i) => (
-        <i key={i} />
-      ))}
-    </span>
-  );
-}
+const MAT_COLOURS: { id: string; name: string; hex: string | null }[] = [
+  { id: 'frame', name: 'With the frame', hex: null },
+  { id: 'white', name: 'White', hex: '#f6f3ec' },
+  { id: 'ivory', name: 'Ivory', hex: '#f3eadc' },
+  { id: 'linen', name: 'Linen', hex: '#e6ded0' },
+  { id: 'grey', name: 'Grey', hex: '#c5c8cc' },
+  { id: 'charcoal', name: 'Charcoal', hex: '#2a2c30' },
+  { id: 'black', name: 'Black', hex: '#0c0c0e' },
+];
+
+const ATELIER_HELP: { name: string; body: string }[] = [
+  {
+    name: 'Single, Diptych, Triptych',
+    body: 'One frame, two, or three. The arrow beside them opens every hang: across, stacked, and a square of four. Fill every frame before you save.',
+  },
+  {
+    name: 'Regular, X1, X2',
+    body: 'How far the frames sit back inside the export. X2 leaves the most wall around them.',
+  },
+  {
+    name: 'Dark, Med, Light, Silver, Gold',
+    body: 'The finish of the frame.',
+  },
+  {
+    name: 'Mat',
+    body: 'The colour of the border between the picture and the frame.',
+  },
+  {
+    name: 'Wall papers',
+    body: 'The row on the bar: linen, plaster, clay, slate, and the colour washes.',
+  },
+  {
+    name: 'More walls',
+    body: 'The arrow beside the papers opens the grey ramp and the house paints.',
+  },
+  {
+    name: 'Room',
+    body: 'The ▤ button holds frame, mat, step, greys, papers, and paints when the window is too narrow for the top bar.',
+  },
+  {
+    name: 'Guide',
+    body: 'Draws the edge of the export, so the wall in the file is visible before you save.',
+  },
+  {
+    name: 'Size',
+    body: 'How large the frames are, and the space between them.',
+  },
+  {
+    name: 'Round mat button',
+    body: 'Switches between the usual gap and a wider mat.',
+  },
+  {
+    name: 'Keep',
+    body: 'Places a finished diptych or triptych on your garden.',
+  },
+  {
+    name: 'Save',
+    body: 'One file of the whole hang. The wall grows above and below until the file is no wider than 2:1, which is as wide as X will show in full. A still hang is a JPG. When any work moves, the file is one MP4.',
+  },
+  {
+    name: 'Parts',
+    body: 'One file for each frame, saved to Downloads, from two frames through five. A still frame is a JPG. A moving frame is an MP4 at that work’s own rate. Posted in order, the hang reads as a scroll.',
+  },
+  {
+    name: '1080, 2K, 4K',
+    body: 'Playback quality of a moving work on the wall. The choices appear when you touch that frame.',
+  },
+  {
+    name: 'Draw',
+    body: 'Hangs a chance arrangement from the catalogue, then a wall colour taken quietly from those pictures. A dark work is given air. A light work is given weight. The frame stays softer than the art. A diptych or a triptych comes up most often.',
+  },
+  {
+    name: 'Sit',
+    body: 'Draws a hang and a wall, then another after you have sat with it. A fine line under the bar shortens toward the right and the next hang arrives as it goes. Choose a frame or a layout yourself and the sequence stops.',
+  },
+  {
+    name: 'Catalogue',
+    body: 'The tab on the left opens the Nikxname works. Hang one into the selected frame, or observe it.',
+  },
+  {
+    name: 'Works along the bottom',
+    body: 'Click a frame, then a work. Drag a hung work onto another frame to swap them.',
+  },
+  {
+    name: 'Fullscreen',
+    body: 'The wall fills the screen.',
+  },
+  {
+    name: 'Close',
+    body: 'Leaves the Atelier.',
+  },
+];
 
 /**
  * Near-future: left catalogue drawer (desktop + mobile) so patrons can hang
  * any Nikxname work without owning it. Red/green availability dots from a
  * Raster + ownership layer — browse-to-hang, then live sold/available.
  */
-export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeLabel = 'Close' }: Props) {
-  const [frames, setFrames] = useState<1 | 2 | 3>(1);
+const CRC_TABLE = new Uint32Array(256);
+for (let n = 0; n < 256; n += 1) {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  CRC_TABLE[n] = c >>> 0;
+}
+
+function crc32(bytes: Uint8Array): number {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i += 1) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+/** STORE zip. File bytes are copied as they are. */
+export async function storePartsZip(files: HangFile[], zipName: string): Promise<HangFile> {
+  if (files.length < 2) throw new Error('Nothing to pack');
+  const enc = new TextEncoder();
+  const now = new Date();
+  const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const day = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const locals: ArrayBuffer[] = [];
+  const centrals: ArrayBuffer[] = [];
+  let offset = 0;
+  for (const file of files) {
+    const name = enc.encode(file.filename);
+    const data = new Uint8Array(await file.blob.arrayBuffer());
+    if (name.length > 0xffff || data.length > 0xffffffff || offset > 0xffffffff) throw new Error('Part too large to zip');
+    const crc = crc32(data);
+    const local = new Uint8Array(30 + name.length);
+    const view = new DataView(local.buffer);
+    view.setUint32(0, 0x04034b50, true);
+    view.setUint16(4, 20, true);
+    view.setUint16(6, 0x0800, true);
+    view.setUint16(8, 0, true);
+    view.setUint16(10, time, true);
+    view.setUint16(12, day, true);
+    view.setUint32(14, crc, true);
+    view.setUint32(18, data.length, true);
+    view.setUint32(22, data.length, true);
+    view.setUint16(26, name.length, true);
+    view.setUint16(28, 0, true);
+    local.set(name, 30);
+    locals.push(local.buffer, data.buffer as ArrayBuffer);
+    const central = new Uint8Array(46 + name.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, time, true);
+    cv.setUint16(14, day, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, name.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint16(38, 0, true);
+    cv.setUint32(42, offset, true);
+    central.set(name, 46);
+    centrals.push(central.buffer);
+    offset += local.length + data.length;
+  }
+  const cdSize = centrals.reduce((sum, part) => sum + part.byteLength, 0);
+  if (cdSize > 0xffffffff || offset > 0xffffffff) throw new Error('Part too large to zip');
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, files.length, true);
+  ev.setUint16(10, files.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  const blob = new Blob([...locals, ...centrals, eocd.buffer], { type: 'application/zip' });
+  if (!blob.size) throw new Error('Empty file');
+  return { blob, filename: zipName };
+}
+
+function downloadName(file: HangFile): File {
+  const lower = file.filename.toLowerCase();
+  const type = lower.endsWith('.zip') ? 'application/zip' : lower.endsWith('.mp4') ? 'video/mp4' : file.blob.type || 'image/jpeg';
+  if (file.blob instanceof File && file.blob.name === file.filename && file.blob.type === type) return file.blob;
+  return new File([file.blob], file.filename, { type });
+}
+
+export function ArrangeWall({
+  works,
+  catalogue,
+  seed,
+  recall,
+  locked = false,
+  onKeep,
+  startFrames = 1,
+  name,
+  onClose,
+  onObserve,
+  closeLabel = 'Close',
+  sparse = false,
+  uploads = false,
+}: Props) {
+  const [layoutId, setLayoutId] = useState(() => layoutFor(String(startFrames)).id);
+  const hangLayout = layoutFor(layoutId);
+  const count = hangLayout.count;
   const [wallColor, setWallColor] = useState<string>('#4a4e54');
   const [wallPaperId, setWallPaperId] = useState<string | null>('slate');
   const wallPaper = WALL_PAPERS.find((p) => p.id === wallPaperId) ?? null;
   const [frameTone, setFrameTone] = useState<FrameTone>('med');
   const [paintsOpen, setPaintsOpen] = useState(false);
   const [paintHint, setPaintHint] = useState<string | null>(null);
-  const [slots, setSlots] = useState<(ExploreWork | null)[]>([null, null]);
+  const [slots, setSlots] = useState<(ExploreWork | null)[]>(() =>
+    Array.from({ length: startFrames }, () => null),
+  );
   const [active, setActive] = useState<number | null>(0);
   const [trayOpen, setTrayOpen] = useState(true);
   const [lookOpen, setLookOpen] = useState(false);
@@ -304,7 +744,90 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
     }
     return ids;
   }, [works]);
-  const lookCatalogue = catalogue?.length ? catalogue : works;
+  const deviceUploads = useDeviceUploads(uploads);
+  const deskWorks = useMemo(() => {
+    if (!uploads || !deviceUploads.works.length) return works;
+    const seen = new Set(works.map((work) => work.id));
+    const extra = deviceUploads.works.filter((work) => !seen.has(work.id));
+    return extra.length ? [...extra, ...works] : works;
+  }, [works, uploads, deviceUploads.works]);
+  const lookCatalogue = useMemo(() => {
+    const base = catalogue?.length ? catalogue : works;
+    if (!uploads || !deviceUploads.works.length) return base;
+    const seen = new Set(base.map((work) => work.id));
+    const extra = deviceUploads.works.filter((work) => !seen.has(work.id));
+    return extra.length ? [...extra, ...base] : base;
+  }, [catalogue, works, uploads, deviceUploads.works]);
+  const [sitting, setSitting] = useState(false);
+  const catalogueRef = useRef(lookCatalogue);
+  catalogueRef.current = lookCatalogue;
+  const drawnIds = useRef<Set<string>>(new Set());
+  const shown = useRef<Set<string>>(new Set());
+  const [watch, setWatch] = useState(false);
+  const warmed = useRef<ExploreWork[] | null>(null);
+  const drawGen = useRef(0);
+  const lastGround = useRef<{ hex: string; h: number; l: number } | null>(null);
+  const [matColour, setMatColour] = useState('frame');
+  const [barShut, setBarShut] = useState(false);
+  const barWrote = useRef(false);
+  const drawHang = useCallback(() => {
+    const ready = warmed.current;
+    warmed.current = null;
+    const picked = ready?.length ? ready : drawArrangement(catalogueRef.current, drawnIds.current);
+    if (!picked?.length) return;
+    shown.current = new Set();
+    setWatch(true);
+    const n = picked.length as HangCount;
+    drawnIds.current = new Set(picked.map((work) => work.id));
+    setLayoutId(String(n));
+    setSlots(Array.from({ length: n }, (_, i) => picked[i] ?? null));
+    setActive(null);
+    setLookOpen(false);
+    setTrayOpen(false);
+    const gen = ++drawGen.current;
+    void matchWall(picked, lastGround.current).then((ground) => {
+      if (drawGen.current !== gen) return;
+      lastGround.current = { hex: ground.hex, h: ground.h, l: ground.l };
+      setWallColor(ground.hex);
+      setWallPaperId(null);
+      setFrameTone(ground.frame);
+      setMatColour('frame');
+    });
+  }, []);
+  const sitKey = `${layoutId}:${slots.map((work) => work?.id ?? '').join('|')}`;
+  useEffect(() => {
+    setReadySave(null);
+    setReadyParts(null);
+  }, [sitKey]);
+  useEffect(() => {
+    if (!watch) return;
+    const hung = slots.filter((work): work is ExploreWork => Boolean(work));
+    if (!hung.length) return;
+    const timer = window.setTimeout(() => {
+      const ready = hung.every((work) => shown.current.has(work.id));
+      if (!ready) drawHang();
+    }, 7000);
+    return () => window.clearTimeout(timer);
+  }, [watch, sitKey, drawHang, slots]);
+  useEffect(() => {
+    if (!sitting) {
+      warmed.current = null;
+      return;
+    }
+    const id = window.setTimeout(() => {
+      const next = drawArrangement(catalogueRef.current, drawnIds.current);
+      if (!next?.length) return;
+      warmed.current = next;
+      for (const work of next) {
+        const src = hangStill(work);
+        if (!src) continue;
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = src;
+      }
+    }, 8000);
+    return () => window.clearTimeout(id);
+  }, [sitting, sitKey]);
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragFromSlot, setDragFromSlot] = useState<number | null>(null);
   const hangDrag = useRef<{ from: number; x: number; y: number; moved: boolean } | null>(
@@ -313,16 +836,62 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
   const skipSlotClick = useRef(false);
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [autoFrame] = useState(true);
-  const [deepMat, setDeepMat] = useState(false);
+  const [matDepth, setMatDepth] = useState<0 | 1 | 2>(1);
   const [ratios, setRatios] = useState<Record<string, { w: number; h: number }>>({});
   const [quality, setQuality] = useState<Record<string, MediaTierId>>({});
+  const [stillStep, setStillStep] = useState<Record<string, number>>({});
   const [stillOnly, setStillOnly] = useState<Record<string, boolean>>({});
+  const [, setAgainTick] = useState(0);
+  const [pass, setPass] = useState<Record<string, number>>({});
+  const againCount = useRef<Record<string, number>>({});
+  const againTimer = useRef<Record<string, number>>({});
+  useEffect(() => {
+    setStillStep({});
+    setStillOnly({});
+    setPass({});
+    againCount.current = {};
+    return () => {
+      for (const id of Object.values(againTimer.current)) window.clearTimeout(id);
+      againTimer.current = {};
+    };
+  }, [sitKey]);
+  const noteMiss = (key: string, advance: () => void) => {
+    const n = againCount.current[key] ?? 0;
+    if (n < 1) {
+      if (againTimer.current[key]) return;
+      againTimer.current[key] = window.setTimeout(() => {
+        delete againTimer.current[key];
+        againCount.current[key] = 1;
+        setAgainTick((tick) => tick + 1);
+      }, 700);
+      return;
+    }
+    delete againCount.current[key];
+    advance();
+  };
   const [hang, setHang] = useState(0.72);
+  const [guides, setGuides] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [encodeLabel, setEncodeLabel] = useState<string | null>(null);
+  const encodeTick = useRef(0);
   const [saveErr, setSaveErr] = useState<string | null>(null);
+  const [partsNote, setPartsNote] = useState<string | null>(null);
+  const [readySave, setReadySave] = useState<{ blob: Blob; filename: string } | null>(null);
+  const [readyParts, setReadyParts] = useState<{ blob: Blob; filename: string }[] | null>(null);
+  const [errFrom, setErrFrom] = useState<'save' | 'parts' | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [parting, setParting] = useState(false);
+  const partGen = useRef(0);
+  const partsBusy = useRef(false);
+  const partsJob = useRef({ total: 0, saved: 0 });
+  const [keeping, setKeeping] = useState(false);
+  const keptId = useRef<string | null>(recall?.id ?? null);
+  const [keepNote, setKeepNote] = useState<string | null>(null);
   const [qShow, setQShow] = useState<Record<string, boolean>>({});
   const hangRef = useRef<HTMLDivElement>(null);
+  const cropRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const headRef = useRef<HTMLElement>(null);
   const [immersive, setImmersive] = useState(false);
   const [roomOpen, setRoomOpen] = useState(false);
   const trayRef = useRef<HTMLDivElement>(null);
@@ -333,11 +902,14 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
   const pale = wallPaper ? wallPaper.pale : isPaleHex(wallColor);
   const paintName = PAINTS.find((p) => sameHex(p.hex, wallColor))?.name;
 
-  const filled = useMemo(() => slots.filter(Boolean).length, [slots]);
-  const hangReady = filled >= frames;
-  const hangHasMotion = useMemo(() => slots.some((w) => workHangsMotion(w)), [slots]);
+  const visibleSlots = useMemo(
+    () => Array.from({ length: count }, (_, i) => slots[i] ?? null),
+    [slots, count],
+  );
+  const hangReady = visibleSlots.every(Boolean);
+  const hangHasMotion = useMemo(() => visibleSlots.some((w) => workHangsMotion(w)), [visibleSlots]);
   const hangEncodeNote = useMemo(() => {
-    const hung = slots.filter((w): w is ExploreWork => Boolean(w));
+    const hung = visibleSlots.filter((w): w is ExploreWork => Boolean(w));
     const motion = hung.filter((w) => workHangsMotion(w) || (w.nativeFps != null && w.nativeFps > 0));
     if (!motion.length) return null;
     const rates = motion.map((w) => w.nativeFps || 0).filter((n) => n > 0);
@@ -351,8 +923,31 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
     if (unique.length > 1) {
       return `Mixed frame rates (${unique.join(' / ')} fps). Only matching rates stay in motion.`;
     }
-    return 'Video hangs encode at 24fps when the master is known (Embers, Fragments).';
-  }, [slots]);
+    return 'Each moving work encodes at its own frame rate. A long piece takes a few minutes on a phone.';
+  }, [visibleSlots]);
+
+  const hangKey = useMemo(
+    () =>
+      [
+        layoutId,
+        slots.map((work) => work?.id ?? '').join('|'),
+        wallColor,
+        wallPaperId ?? '',
+        frameTone,
+        String(hang),
+        String(step),
+        String(matDepth),
+        matColour,
+      ].join('~'),
+    [layoutId, slots, wallColor, wallPaperId, frameTone, hang, step, matDepth, matColour],
+  );
+
+  useEffect(() => {
+    partGen.current += 1;
+    setParting(false);
+    setReadySave(null);
+    setReadyParts(null);
+  }, [hangKey]);
 
   const flashQuality = useCallback((id: string) => {
     setQShow((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
@@ -363,24 +958,40 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
   }, []);
 
   useEffect(() => {
-    setSlots((prev) => {
-      const next = prev.slice(0, frames);
-      while (next.length < frames) next.push(null);
-      return next;
-    });
-    setActive(0);
-  }, [frames]);
+    setActive((current) => (current != null && current >= count ? count - 1 : current));
+  }, [count]);
 
   useEffect(() => {
+    if (recall) return;
     if (!seed) return;
     const list = (Array.isArray(seed) ? seed : [seed]).filter(Boolean);
     if (!list.length) return;
-    const n = Math.min(3, Math.max(1, list.length)) as 1 | 2 | 3;
-    setFrames(n);
+    const n = Math.min(5, Math.max(1, list.length)) as HangCount;
+    setLayoutId(String(n));
     setSlots(Array.from({ length: n }, (_, i) => list[i] ?? null));
     setActive(list.length >= n ? null : list.length);
     setLookOpen(false);
-  }, [seed]);
+  }, [seed, recall]);
+
+  useEffect(() => {
+    if (!recall) return;
+    const stored = readWallLayouts()[recall.id];
+    const storedLayout = stored ? layoutFor(stored) : null;
+    const nextId =
+      storedLayout && storedLayout.id === stored && storedLayout.count === recall.frames
+        ? storedLayout.id
+        : String(recall.frames);
+    setLayoutId(nextId);
+    setSlots(Array.from({ length: recall.frames }, (_, i) => recall.works[i] ?? null));
+    setWallColor(recall.wall);
+    setWallPaperId(recall.paper);
+    setFrameTone(recall.frame);
+    setHang(recall.hang);
+    setActive(null);
+    setTrayOpen(false);
+    setLookOpen(false);
+    setPaintsOpen(false);
+  }, [recall]);
 
   const openTray = useCallback(() => {
     window.clearTimeout(trayClose.current);
@@ -420,11 +1031,11 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
   const closeTrayIfHung = useCallback(
     (nextSlots: (ExploreWork | null)[]) => {
       window.clearTimeout(trayClose.current);
-      const full = nextSlots.slice(0, frames).filter(Boolean).length >= frames;
+      const full = nextSlots.slice(0, count).filter(Boolean).length >= count;
       if (!full) return;
       trayClose.current = window.setTimeout(() => setTrayOpen(false), 1200);
     },
-    [frames],
+    [count],
   );
 
   useEffect(() => {
@@ -469,7 +1080,14 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
       vv?.removeEventListener('scroll', placeSpot);
       ro.disconnect();
     };
-  }, [trayOpen, active, frames, hang, step, deepMat, slots, wallPaperId]);
+  }, [trayOpen, active, count, hang, step, matDepth, slots, wallPaperId]);
+
+  const closeDesk = useCallback(() => {
+    partGen.current += 1;
+    setReadySave(null);
+    setReadyParts(null);
+    onClose();
+  }, [onClose]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -486,7 +1104,15 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
         setRoomOpen(false);
         return;
       }
-      onClose();
+      if (helpOpen) {
+        setHelpOpen(false);
+        return;
+      }
+      if (window.matchMedia('(orientation: landscape) and (max-height: 499px)').matches) {
+        setBarShut((shut) => !shut);
+        return;
+      }
+      closeDesk();
     };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
@@ -495,7 +1121,7 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
-  }, [onClose, paintsOpen, roomOpen, lookOpen]);
+  }, [closeDesk, paintsOpen, roomOpen, lookOpen, helpOpen]);
 
   useEffect(() => {
     if (!paintsOpen) return;
@@ -506,45 +1132,84 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
     return () => document.removeEventListener('pointerdown', onDown);
   }, [paintsOpen]);
 
+  useEffect(() => {
+    if (!roomOpen && !lookOpen && !helpOpen) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!t) return;
+      if (roomOpen && !t.closest('.ex-arrange-room-panel, .ex-arrange-room')) setRoomOpen(false);
+      if (helpOpen && !t.closest('.ex-arrange-help, .ex-arrange-help-btn')) setHelpOpen(false);
+      if (lookOpen && !t.closest('.ex-lookbook, .ex-lookbook-tab, .ex-arrange-slot')) {
+        setLookOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', onDown);
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, [roomOpen, lookOpen, helpOpen]);
+
   const place = useCallback((index: number, work: ExploreWork) => {
+    if (index < 0 || index >= count) return;
+    setSitting(false);
+    setWatch(false);
     setSlots((prev) => {
       const next = [...prev];
+      while (next.length <= index) next.push(null);
       const already = next.findIndex((s) => s?.id === work.id);
       if (already >= 0 && already !== index) next[already] = null;
       next[index] = work;
       closeTrayIfHung(next);
-      return next;
+      return next.slice(0, 5);
     });
-    setActive((index + 1) % frames);
-  }, [frames, closeTrayIfHung]);
+    setActive((index + 1) % count);
+  }, [count, closeTrayIfHung]);
 
   const swapSlots = useCallback((from: number, to: number) => {
-    if (from === to) return;
+    if (from === to || from >= count || to >= count) return;
+    setSitting(false);
+    setWatch(false);
     setSlots((prev) => {
       const next = [...prev];
-      const held = next[from];
-      next[from] = next[to];
+      while (next.length <= Math.max(from, to)) next.push(null);
+      const held = next[from] ?? null;
+      next[from] = next[to] ?? null;
       next[to] = held;
-      return next;
+      return next.slice(0, 5);
     });
     setActive(to);
-  }, []);
+  }, [count]);
+
+  const trayWorks = useMemo(() => {
+    if (!catalogue?.length) return deskWorks;
+    const blossom = [getBlossomCanvasWork('still'), getBlossomCanvasWork('animated')];
+    const seen = new Set(deskWorks.map((work) => work.id));
+    const extra = blossom.filter((work) => !seen.has(work.id));
+    return extra.length ? [...extra, ...deskWorks] : deskWorks;
+  }, [deskWorks, catalogue]);
 
   const uniqueWorks = useMemo(() => {
     const seen = new Set<string>();
-    return works.filter((w) => {
+    return trayWorks.filter((w) => {
       if (seen.has(w.id)) return false;
       seen.add(w.id);
-      return Boolean(cover(w)) || isVideoWork(w);
+      if (isUploadWork(w)) return Boolean(w.mediaUrl || cover(w));
+      return Boolean(cover(w)) || isVideoWork(w) || Boolean(hangFor(w));
     });
-  }, [works]);
+  }, [trayWorks]);
 
   useEffect(() => {
     let cancelled = false;
-    uniqueWorks.forEach((work) => {
-      if (isVideoWork(work)) return;
+    for (const work of slots) {
+      if (!work || ratios[work.id]) continue;
+      if (isUploadWork(work)) {
+        if (work.w && work.h) {
+          setRatios((prev) =>
+            prev[work.id] ? prev : { ...prev, [work.id]: { w: work.w!, h: work.h! } },
+          );
+        }
+        continue;
+      }
       const src = ratioProbe(work);
-      if (!src || /\.gif(\?|$)/i.test(src)) return;
+      if (!src) continue;
       const img = new Image();
       img.onload = () => {
         if (cancelled || !img.naturalWidth || !img.naturalHeight) return;
@@ -555,85 +1220,340 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
         );
       };
       img.src = src;
-    });
+    }
     return () => {
       cancelled = true;
     };
-  }, [uniqueWorks]);
+  }, [slots]);
 
   const slotArs = useMemo(
     () =>
-      slots.map((work) => {
+      Array.from({ length: count }, (_, i) => {
+        const work = slots[i];
         if (!autoFrame) return EMPTY_AR;
+        if (work && isUploadWork(work) && work.w && work.h) return work.w / work.h;
+        const still = work ? hangFor(work) : null;
+        if (still?.w && still?.h) return still.w / still.h;
         if (work && ratios[work.id]?.w && ratios[work.id]?.h) {
           return ratios[work.id].w / ratios[work.id].h;
         }
         return EMPTY_AR;
       }),
-    [slots, ratios, autoFrame],
+    [slots, ratios, autoFrame, count],
   );
-  const sumAr = slotArs.reduce((n, ar) => n + ar, 0) || EMPTY_AR * frames;
+  const sumAr = largestRowSum(slotArs, hangLayout) || EMPTY_AR * hangLayout.cols;
+
+  const readHung = useCallback(async () => {
+    const slotNodes = hangRef.current
+      ? hangRef.current.querySelectorAll<HTMLElement>('[data-slot]')
+      : [];
+    let paperEl: CanvasImageSource | null = null;
+    if (wallPaper?.src) {
+      paperEl = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = wallPaper.src || '';
+      });
+    } else if (wallPaper?.fill) {
+      paperEl = gradientPlate(wallPaper.fill);
+    }
+    const pieces = slots.slice(0, count).flatMap((work, i) => {
+      if (!work) return [];
+      const media = slotNodes[i]?.querySelector('img, video') as
+        | HTMLImageElement
+        | HTMLVideoElement
+        | null;
+      return [{ work, ar: slotArs[i] ?? EMPTY_AR, media, slot: i }];
+    });
+    return { paperEl, pieces };
+  }, [slots, slotArs, wallPaper, count]);
+
+  const downloadStagedVideo = (file: { blob: Blob; filename: string }, from: 'save' | 'parts') => {
+    setSaveErr(null);
+    setErrFrom(null);
+    try {
+      const filename = file.filename.toLowerCase().endsWith('.mp4') ? file.filename : `${file.filename}.mp4`;
+      const prepared =
+        file.blob instanceof File && file.blob.type === 'video/mp4' && file.blob.name === filename
+          ? file.blob
+          : new File([file.blob], filename, { type: 'video/mp4' });
+      downloadPreparedFile(prepared);
+    } catch (err) {
+      setErrFrom(from);
+      setSaveErr(err instanceof Error ? err.message : 'Could not save this video');
+    }
+  };
 
   const shareHang = useCallback(async () => {
-    if (!hangReady || sharing) return;
-    const hung = slots.filter((w): w is ExploreWork => Boolean(w));
-    if (hung.length < frames) return;
-    setSharing(true);
-    setSaveErr(null);
-    try {
-      const slotNodes = hangRef.current
-        ? hangRef.current.querySelectorAll<HTMLElement>('[data-slot]')
-        : [];
-      let paperEl: HTMLImageElement | null = null;
-      if (wallPaper) {
-        paperEl = await new Promise<HTMLImageElement | null>((resolve) => {
-          const img = new Image();
-          img.onload = () => resolve(img);
-          img.onerror = () => resolve(null);
-          img.src = wallPaper.src;
-        });
+    if (parting) return;
+    if (readySave) {
+      if (readySave.filename.toLowerCase().endsWith('.mp4')) {
+        downloadStagedVideo(readySave, 'save');
+        return;
       }
-      await captureHang({
+      setSaveErr(null);
+      setErrFrom(null);
+      try {
+        const result = await deliverPhoneFiles([readySave]);
+        if (result !== 'cancelled') setReadySave(null);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        setErrFrom('save');
+        setSaveErr(err instanceof Error ? err.message : 'Could not save this hang');
+      }
+      return;
+    }
+    if (!hangReady || sharing) return;
+    const hung = visibleSlots.filter((w): w is ExploreWork => Boolean(w));
+    if (hung.length < count) return;
+    const filename = `${hangLayout.file}.${hangHasMotion ? 'mp4' : 'jpg'}`;
+    setSharing(true);
+    setReadyParts(null);
+    setEncodeLabel(null);
+    setSaveErr(null);
+    setErrFrom(null);
+    encodeTick.current = 0;
+    try {
+      const { paperEl, pieces } = await readHung();
+      const file = await captureHang({
         wallColor: wallPaper?.hex ?? wallColor,
         frameTone,
         hang,
         step,
-        deepMat,
+        matDepth,
+        matColor: MAT_COLOURS.find((c) => c.id === matColour)?.hex,
         wallPaper: paperEl,
-        wallEl: hangRef.current?.closest('.ex-arrange-wall') as HTMLElement | null,
-        pieces: slots.flatMap((work, i) => {
-          if (!work) return [];
-          const media = slotNodes[i]?.querySelector('img, video') as
-            | HTMLImageElement
-            | HTMLVideoElement
-            | null;
-          return [
-            {
-              work,
-              ar: slotArs[i] ?? EMPTY_AR,
-              media,
-            },
-          ];
-        }),
-        filename: `nikxart-${frames === 1 ? 'single' : frames === 3 ? 'triptych' : 'diptych'}.${hangHasMotion ? 'mp4' : 'jpg'}`,
+        wallEl: cropRef.current,
+        rows: hangLayout.rows,
+        pieces,
+        filename,
+        onProgress: ({ fps, frame, frameCount }) => {
+          const now = performance.now();
+          if (frame !== 0 && frame !== frameCount && now - encodeTick.current < 1000) return;
+          encodeTick.current = now;
+          setEncodeLabel(`${fps}fps · ${frame}/${frameCount}`);
+        },
       });
+      if (hangSaveIsPhone()) {
+        setReadySave(file.filename.toLowerCase().endsWith('.mp4') ? stagePhoneVideo(file) : file);
+        return;
+      }
+      await deliverHangFile(file);
     } catch (err) {
+      setErrFrom('save');
       setSaveErr(err instanceof Error ? err.message : 'Could not save this hang');
     } finally {
       setSharing(false);
+      setEncodeLabel(null);
     }
-  }, [hangReady, sharing, slots, frames, wallColor, frameTone, hang, step, slotArs, hangHasMotion, wallPaper, deepMat]);
+  }, [hangReady, sharing, parting, readySave, visibleSlots, count, hangLayout.file, hangLayout.rows, wallColor, frameTone, hang, step, hangHasMotion, wallPaper, matDepth, matColour, readHung]);
+
+  const exportParts = useCallback(async () => {
+    if (sharing || partsBusy.current) return;
+    if (!readyParts && (count < 2 || !hangReady)) return;
+    const token = ++partGen.current;
+    partsBusy.current = true;
+    setParting(true);
+    setSaveErr(null);
+    const alive = () => token === partGen.current;
+    const spaced = async (files: HangFile[]) => {
+      const total = partsJob.current.total;
+      let saved = partsJob.current.saved;
+      for (let i = 0; i < files.length; i += 1) {
+        if (!alive()) return;
+        if (i > 0) await new Promise((resolve) => window.setTimeout(resolve, 400));
+        if (!alive()) return;
+        try {
+          downloadPreparedFile(downloadName(files[i]));
+        } catch {
+          partsJob.current.saved = saved;
+          setReadyParts(files.slice(i));
+          setErrFrom('parts');
+          setPartsNote(`${saved} of ${total} saved — tap Retry for the rest`);
+          return;
+        }
+        saved += 1;
+        partsJob.current.saved = saved;
+        setPartsNote(`${saved} of ${total} saved`);
+      }
+      setReadyParts(null);
+      setErrFrom(null);
+    };
+    const sendOne = async (file: HangFile) => {
+      const result = hangSaveIsPhone() ? await deliverPhoneFiles([file]) : await deliverHangFile(file);
+      if (!alive()) return;
+      if (result === 'cancelled') {
+        setReadyParts([file]);
+        setErrFrom('parts');
+        setPartsNote(null);
+        return;
+      }
+      partsJob.current.saved = partsJob.current.total;
+      setReadyParts(null);
+      setErrFrom(null);
+      setPartsNote(`${partsJob.current.total} parts saved`);
+    };
+    let held: HangFile[] | null = readyParts;
+    try {
+      if (readyParts) {
+        let outgoing = readyParts;
+        if (readyParts.length >= 2) {
+          try {
+            outgoing = [await storePartsZip(readyParts, `${hangLayout.file}-parts.zip`)];
+          } catch {
+            outgoing = readyParts;
+          }
+        }
+        if (outgoing.length === 1) held = outgoing;
+        if (!alive()) return;
+        if (outgoing.length >= 2) await spaced(outgoing);
+        else await sendOne(outgoing[0]);
+        return;
+      }
+      setEncodeLabel(null);
+      setErrFrom(null);
+      setPartsNote(null);
+      setReadyParts(null);
+      encodeTick.current = 0;
+      const { paperEl, pieces } = await readHung();
+      if (!alive() || pieces.length < count) return;
+      const made: HangFile[] = [];
+      for (let n = 0; n < pieces.length; n += 1) {
+        if (!alive()) return;
+        const piece = pieces[n];
+        const moving = workHangsMotion(piece.work);
+        const file = await captureHang({
+          wallColor: wallPaper?.hex ?? wallColor,
+          frameTone,
+          hang,
+          step,
+          matDepth,
+          matColor: MAT_COLOURS.find((c) => c.id === matColour)?.hex,
+          wallPaper: paperEl,
+          pieces: [{ work: piece.work, ar: piece.ar, media: piece.media }],
+          filename: `nikxart-part-${piece.slot + 1}-of-${count}.${moving ? 'mp4' : 'jpg'}`,
+          onProgress: ({ fps, frame, frameCount }) => {
+            const now = performance.now();
+            if (frame !== 0 && frame !== frameCount && now - encodeTick.current < 1000) return;
+            encodeTick.current = now;
+            setEncodeLabel(`Part ${n + 1}/${count} · ${fps}fps · ${frame}/${frameCount}`);
+          },
+        });
+        made.push(file.filename.toLowerCase().endsWith('.mp4') ? stagePhoneVideo(file) : file);
+      }
+      if (!alive() || made.length < 2) return;
+      partsJob.current = { total: made.length, saved: 0 };
+      let zip: HangFile | null = null;
+      try {
+        zip = await storePartsZip(made, `${hangLayout.file}-parts.zip`);
+      } catch {
+        zip = null;
+      }
+      if (!alive()) return;
+      if (!zip) {
+        held = made;
+        await spaced(made);
+        return;
+      }
+      held = [zip];
+      if (hangSaveIsPhone()) {
+        setReadySave(null);
+        setReadyParts([zip]);
+        setErrFrom(null);
+        return;
+      }
+      await sendOne(zip);
+    } catch (err) {
+      if (!alive()) return;
+      if (held?.length) setReadyParts(held);
+      setErrFrom('parts');
+      setSaveErr(err instanceof Error ? err.message : 'Could not save these parts');
+    } finally {
+      if (alive()) {
+        partsBusy.current = false;
+        setParting(false);
+        setEncodeLabel(null);
+      }
+    }
+  }, [count, hangReady, sharing, readyParts, hangLayout.file, wallColor, frameTone, hang, step, wallPaper, matDepth, matColour, readHung]);
+
+  const keepWall = useCallback(async () => {
+    const frames = count >= 2 && count <= 5 ? (count as 2 | 3 | 4 | 5) : null;
+    if (!onKeep || locked || keeping || !frames || !hangReady) return;
+    const hung = slots.slice(0, frames);
+    if (hung.some((work) => !work)) return;
+    if (hung.some((work) => work && isUploadWork(work))) {
+      setKeepNote("Uploads can't be kept. Save to your phone instead.");
+      return;
+    }
+    const id =
+      recall?.id ??
+      keptId.current ??
+      `w${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+    keptId.current = id;
+    setKeeping(true);
+    setKeepNote(null);
+    try {
+      const note = await onKeep({
+        id,
+        frames,
+        workIds: hung.map((work) => work!.id),
+        wall: (wallPaper?.hex ?? wallColor).toLowerCase(),
+        paper: PAPER_IDS.find((id) => id === wallPaperId) ?? null,
+        frame: frameTone,
+        hang: Math.round(hang * 100) / 100,
+      });
+      writeWallLayout(id, hangLayout.id);
+      setKeepNote(note || 'Kept on your garden.');
+    } catch (err) {
+      setKeepNote(err instanceof Error ? err.message : 'Could not keep this wall.');
+    } finally {
+      setKeeping(false);
+    }
+  }, [onKeep, locked, keeping, count, hangReady, slots, recall?.id, wallPaper, wallColor, wallPaperId, frameTone, hang, hangLayout.id]);
+
+  useLayoutEffect(() => {
+    try {
+      if (sessionStorage.getItem('arrange-bar') === 'shut') setBarShut(true);
+    } catch {
+      /* session storage can be blocked */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!barWrote.current) {
+      barWrote.current = true;
+      return;
+    }
+    try {
+      sessionStorage.setItem('arrange-bar', barShut ? 'shut' : 'open');
+    } catch {
+      /* session storage can be blocked */
+    }
+  }, [barShut]);
+
+  useLayoutEffect(() => {
+    const node = headRef.current;
+    const stage = stageRef.current;
+    if (!node || !stage) return;
+    const apply = () => {
+      stage.style.setProperty('--arrange-head', `${Math.ceil(node.getBoundingClientRect().height)}px`);
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(node);
+    return () => ro.disconnect();
+  }, [locked, immersive, helpOpen, sparse]);
 
   return (
     <motion.div
       ref={stageRef}
-      className={`ex-arrange${pale ? ' is-pale' : ''}${wallPaper ? ' has-paper' : ''}${immersive ? ' is-immersive' : ''}`}
+      className={`ex-arrange${sparse ? ' is-sparse' : ''}${pale ? ' is-pale' : ''}${wallPaper?.src ? ' has-paper' : ''}${sitting ? ' is-sitting' : ''}${immersive ? ' is-immersive' : ''}${barShut ? ' is-bar-shut' : ''}`}
       style={{
-        backgroundColor: wallPaper?.hex ?? wallColor,
-        backgroundImage: wallPaper ? `url(${wallPaper.src})` : undefined,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
+        backgroundColor: 'transparent',
         ...frameCssVars(wallPaper?.hex ?? wallColor, frameTone),
+        ...uiSurface(wallPaper?.hex ?? wallColor),
       }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -642,41 +1562,99 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
       aria-modal="true"
       aria-label="Your Atelier"
     >
+      <div className="ex-arrange-ground" style={{ background: wallPaper?.hex ?? wallColor }} />
+      {wallPaper ? <div className="ex-arrange-ground ex-arrange-paper" style={paperStyle(wallPaper)} /> : null}
+      {!locked ? (
       <LookBook
         open={lookOpen}
         catalogue={lookCatalogue}
         ownedIds={ownedIds}
         onToggle={() => setLookOpen((v) => !v)}
         onHang={(w) => {
-          const slot = active ?? slots.findIndex((s) => !s);
+          const slot = active ?? visibleSlots.findIndex((s) => !s);
           if (slot >= 0) place(slot, w);
-          setLookOpen(false);
         }}
         onObserve={(w) => {
           setLookOpen(false);
           onObserve?.(w);
         }}
+        uploads={
+          uploads
+            ? {
+                works: deviceUploads.works,
+                note: deviceUploads.note,
+                quiet: deviceUploads.quiet,
+                onPick: (files) => {
+                  void deviceUploads.add(files);
+                },
+                onRemove: (id) => {
+                  deviceUploads.remove(id);
+                  setSlots((prev) => prev.map((slot) => (slot?.id === id ? null : slot)));
+                },
+                onClear: () => {
+                  const ids = new Set(deviceUploads.works.map((work) => work.id));
+                  deviceUploads.clear();
+                  setSlots((prev) => prev.map((slot) => (slot && ids.has(slot.id) ? null : slot)));
+                },
+              }
+            : undefined
+        }
       />
-      <header className="ex-arrange-top">
-        <button type="button" className="ex-arrange-text" onClick={onClose}>
-          ← Garden
+      ) : null}
+      <header ref={headRef} className="ex-arrange-top" style={uiSurface(pale ? '#f5f0e8' : '#080606')}>
+        <div className="ex-arrange-bar">
+        {sparse ? null : (
+        <button
+          type="button"
+          className="ex-arrange-text"
+          onClick={closeDesk}
+          aria-label="Back to Garden"
+          title="Back to Garden"
+        >
+          <WayArrow dir="left" />
+          <span className="ex-arrange-text-word"> Garden</span>
         </button>
-        <p className="ex-arrange-name">Your Atelier</p>
+        )}
+        <p className="ex-arrange-name">{locked ? hangLayout.label : name || 'Your Atelier'}</p>
+        {!locked ? (
+        <>
         <div className="ex-arrange-modes" role="group" aria-label="Hang">
-          {HANGS.map((h) => (
-            <button
-              key={h.n}
-              type="button"
-              className={`ex-arrange-mode${frames === h.n ? ' is-on' : ''}`}
-              onClick={() => setFrames(h.n)}
-              title={h.label}
-              aria-label={h.label}
-              aria-pressed={frames === h.n}
-            >
-              <HangGlyph n={h.n} />
-              <span className="ex-arrange-mode-label">{h.label}</span>
-            </button>
-          ))}
+          <HangLayoutPicker
+            layoutId={hangLayout.id}
+            onChange={(id) => {
+              setSitting(false);
+              setWatch(false);
+              setLayoutId(layoutFor(id).id);
+            }}
+          />
+          <span className="ex-arrange-sep" aria-hidden>
+            |
+          </span>
+          <button
+            type="button"
+            className="ex-arrange-mode"
+            onClick={drawHang}
+            title="A chance hang from the catalogue"
+          >
+            Draw
+          </button>
+          <button
+            type="button"
+            className={`ex-arrange-mode${sitting ? ' is-on' : ''}`}
+            aria-pressed={sitting}
+            title="Sit with this hang, then another"
+            onClick={() => {
+              if (sitting) {
+                setSitting(false);
+                setWatch(false);
+                return;
+              }
+              drawHang();
+              setSitting(true);
+            }}
+          >
+            {sitting ? 'Sitting' : 'Sit'}
+          </button>
           <span className="ex-arrange-sep ex-arrange-desk-only" aria-hidden>
             |
           </span>
@@ -721,22 +1699,40 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
               </button>
             ))}
           </div>
+          <label className="ex-arrange-mat-pick ex-arrange-desk-only">
+            <span>Mat</span>
+            <select
+              value={matColour}
+              aria-label="Mat colour"
+              onChange={(e) => setMatColour(e.target.value)}
+            >
+              {MAT_COLOURS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <div className="ex-arrange-walls" role="group" aria-label="Wall colour">
-          {WALLS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className={`ex-arrange-swatch${sameHex(wallColor, c) ? ' is-on' : ''}`}
-              style={{ background: c }}
-              aria-label={`Wall ${c}`}
-              onClick={() => {
-                setWallColor(c);
-                setWallPaperId(null);
-                setPaintsOpen(false);
-              }}
-            />
-          ))}
+          <div className="ex-arrange-papers" role="group" aria-label="Wall papers">
+            {WALL_PAPERS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`ex-arrange-paper${wallPaperId === p.id ? ' is-on' : ''}${TUCKED_PAPERS.includes(p.id) ? ' is-tucked' : ''}`}
+                style={paperStyle(p)}
+                title={p.name}
+                aria-label={p.name}
+                aria-pressed={wallPaperId === p.id}
+                onClick={() => {
+                  setWallPaperId(p.id);
+                  setWallColor(p.hex);
+                  setPaintsOpen(false);
+                }}
+              />
+            ))}
+          </div>
           <div
             className="ex-arrange-paints-wrap"
             ref={paintsRef}
@@ -749,9 +1745,9 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
             <button
               type="button"
               className={`ex-arrange-paints-toggle${paintsOpen ? ' is-on' : ''}`}
-              aria-label="House paints"
+              aria-label="More wall colours"
               aria-expanded={paintsOpen}
-              title="House paints"
+              title="Greys and house paints"
               onClick={() => {
                 window.clearTimeout(paintsLeave.current);
                 setPaintHint(null);
@@ -761,79 +1757,183 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
               <span aria-hidden>▾</span>
             </button>
             {paintsOpen ? (
-              <div className="ex-arrange-paints" role="listbox" aria-label="House paints">
-                {PAINTS.map((p) => (
-                  <button
-                    key={p.name}
-                    type="button"
-                    role="option"
-                    aria-selected={sameHex(wallColor, p.hex)}
-                    className={`ex-arrange-paint${sameHex(wallColor, p.hex) ? ' is-on' : ''}`}
-                    style={{ background: p.hex }}
-                    title={p.name}
-                    aria-label={p.name}
-                    onMouseEnter={() => setPaintHint(p.name)}
-                    onMouseLeave={() => setPaintHint(null)}
-                    onFocus={() => setPaintHint(p.name)}
-                    onBlur={() => setPaintHint(null)}
-                    onClick={() => {
-                      setWallColor(p.hex);
-                      setWallPaperId(null);
-                    }}
-                  />
+              <div className="ex-arrange-paints" role="listbox" aria-label="More wall colours">
+                <span className="ex-arrange-paints-block is-papers">
+                  {WALL_PAPERS.filter((p) => TUCKED_PAPERS.includes(p.id)).map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="option"
+                      aria-selected={wallPaperId === p.id}
+                      className={`ex-arrange-paint ex-arrange-paint-paper${wallPaperId === p.id ? ' is-on' : ''}`}
+                      style={paperStyle(p)}
+                      title={p.name}
+                      aria-label={p.name}
+                      onMouseEnter={() => setPaintHint(p.name)}
+                      onFocus={() => setPaintHint(p.name)}
+                      onMouseLeave={() => setPaintHint(null)}
+                      onBlur={() => setPaintHint(null)}
+                      onClick={() => {
+                        setWallPaperId(p.id);
+                        setWallColor(p.hex);
+                      }}
+                    />
+                  ))}
+                </span>
+                <span className="ex-arrange-paints-block">
+                  <span className="ex-arrange-paints-rule is-papers-rule" role="separator" />
+                  {WALLS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      role="option"
+                      aria-selected={sameHex(wallColor, c) && !wallPaperId}
+                      className={`ex-arrange-paint${sameHex(wallColor, c) && !wallPaperId ? ' is-on' : ''}`}
+                      style={{ background: c }}
+                      title="Grey"
+                      aria-label={`Grey ${c}`}
+                      onMouseEnter={() => setPaintHint('Grey')}
+                      onMouseLeave={() => setPaintHint(null)}
+                      onFocus={() => setPaintHint('Grey')}
+                      onBlur={() => setPaintHint(null)}
+                      onClick={() => {
+                        setWallColor(c);
+                        setWallPaperId(null);
+                      }}
+                    />
+                  ))}
+                </span>
+                {[PAINT_CHART, PAINT_LIBRARY].map((chart, chartIndex) => (
+                  <span key={chartIndex} className="ex-arrange-paints-block">
+                    <span className="ex-arrange-paints-rule" role="separator" />
+                    {chart.flat().map((p) => (
+                      <button
+                        key={p.name}
+                        type="button"
+                        role="option"
+                        aria-selected={sameHex(wallColor, p.hex) && !wallPaperId}
+                        className={`ex-arrange-paint${sameHex(wallColor, p.hex) && !wallPaperId ? ' is-on' : ''}`}
+                        style={{ background: p.hex }}
+                        title={p.name}
+                        aria-label={p.name}
+                        onMouseEnter={() => setPaintHint(p.name)}
+                        onMouseLeave={() => setPaintHint(null)}
+                        onFocus={() => setPaintHint(p.name)}
+                        onBlur={() => setPaintHint(null)}
+                        onClick={() => {
+                          setWallColor(p.hex);
+                          setWallPaperId(null);
+                        }}
+                      />
+                    ))}
+                  </span>
                 ))}
                 <p className="ex-arrange-paints-name">{paintHint ?? paintName ?? 'House paints'}</p>
               </div>
             ) : null}
           </div>
-          <span className="ex-arrange-sep" aria-hidden>
-            |
-          </span>
-          <div className="ex-arrange-papers" role="group" aria-label="Wall papers">
-            {WALL_PAPERS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={`ex-arrange-paper${wallPaperId === p.id ? ' is-on' : ''}`}
-                style={{ backgroundImage: `url(${p.src})`, backgroundColor: p.hex }}
-                title={p.name}
-                aria-label={p.name}
-                aria-pressed={wallPaperId === p.id}
-                onClick={() => {
-                  setWallPaperId(p.id);
-                  setWallColor(p.hex);
-                  setPaintsOpen(false);
-                }}
-              />
-            ))}
-          </div>
         </div>
+        </>
+        ) : null}
+        {!locked ? (
         <div className="ex-arrange-save">
+          <div className="ex-arrange-save-row">
+          {onKeep && count > 1 ? (
+            <button
+              type="button"
+              className={`ex-arrange-share${hangReady ? ' is-ready' : ''}`}
+              disabled={!hangReady || keeping}
+              onClick={() => void keepWall()}
+              title={
+                hangReady
+                  ? recall?.id
+                    ? 'Update this wall on your garden'
+                    : 'Keep this hang on your garden'
+                  : 'Hang a work in every frame to keep it'
+              }
+            >
+              {keeping ? 'Saving…' : recall?.id ? 'Update' : 'Keep'}
+            </button>
+          ) : null}
+          {count > 1 ? (
+            <button
+              type="button"
+              className={`ex-arrange-share${hangReady ? ' is-ready' : ''}${errFrom === 'parts' ? ' is-err' : ''}${parting ? ' is-busy' : ''}`}
+              disabled={sharing || parting || (!hangReady && !readyParts)}
+              onClick={() => void exportParts()}
+              title={
+                errFrom === 'parts' && saveErr
+                  ? saveErr
+                  : hangReady
+                    ? 'Save each frame as its own file, at that work’s own rate'
+                    : 'Hang a work in every frame to save each one'
+              }
+            >
+              {parting
+                ? encodeLabel || 'Parts…'
+                : errFrom === 'parts'
+                  ? 'Retry'
+                  : readyParts?.some((file) => file.filename.toLowerCase().endsWith('.zip'))
+                    ? 'Save parts'
+                    : readyParts
+                      ? 'Save image'
+                      : 'Parts'}
+            </button>
+          ) : null}
           <button
             type="button"
-            className={`ex-arrange-share${hangReady ? ' is-ready' : ''}${saveErr ? ' is-err' : ''}`}
-            disabled={!hangReady || sharing}
-            onClick={() => void shareHang()}
+            className={`ex-arrange-share${hangReady ? ' is-ready' : ''}${errFrom === 'save' ? ' is-err' : ''}${sharing && encodeLabel ? ' is-busy' : ''}`}
+            disabled={sharing || parting || (!hangReady && !readySave)}
+            onClick={() => {
+              if (readySave?.filename.toLowerCase().endsWith('.mp4')) {
+                downloadStagedVideo(readySave, 'save');
+                return;
+              }
+              void shareHang();
+            }}
             title={
-              saveErr
+              errFrom === 'save' && saveErr
                 ? saveErr
-                : hangReady
+                : readySave?.filename.toLowerCase().endsWith('.mp4')
+                  ? 'The video is ready. Tap to download it.'
+                  : hangReady
                   ? hangHasMotion
-                    ? 'Save a 1080p MP4 of this hang (X-ready) to Downloads'
-                    : 'Save a high-res image of this hang to Downloads'
+                    ? 'Save one MP4 of the whole hang to Downloads'
+                    : 'Save one image of the whole hang to Downloads'
                   : 'Hang a work in every frame to save'
             }
           >
-            {sharing ? (hangHasMotion ? 'Encoding…' : 'Saving…') : saveErr ? 'Retry' : 'Save'}
-          </button>
+            {readySave
+              ? readySave.filename.toLowerCase().endsWith('.mp4')
+                ? 'Save video'
+                : 'Save image'
+              : sharing
+                ? hangHasMotion
+                  ? encodeLabel || 'Encoding…'
+                  : 'Saving…'
+                : errFrom === 'save'
+                  ? 'Retry'
+                  : 'Save'}
+            </button>
+          </div>
           {saveErr ? (
             <span className="ex-arrange-save-err" role="status">
               {saveErr}
+            </span>
+          ) : partsNote ? (
+            <span className="ex-arrange-save-note" role="status">
+              {partsNote}
+            </span>
+          ) : keepNote ? (
+            <span className="ex-arrange-save-note" role="status">
+              {keepNote}
             </span>
           ) : hangEncodeNote ? (
             <span className="ex-arrange-save-note">{hangEncodeNote}</span>
           ) : null}
         </div>
+        ) : null}
+        {!locked ? (
         <button
           type="button"
           className={`ex-arrange-room${roomOpen ? ' is-on' : ''}`}
@@ -844,47 +1944,124 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
         >
           ▤
         </button>
+        ) : null}
+        <div className="ex-arrange-end">
+        {!locked ? (
+        <button
+          type="button"
+          className={`ex-arrange-help-btn${helpOpen ? ' is-on' : ''}`}
+          onClick={() => setHelpOpen((v) => !v)}
+          aria-expanded={helpOpen}
+          aria-label={helpOpen ? 'Close help' : 'Help'}
+          title="What the buttons do"
+        >
+          ?
+        </button>
+        ) : null}
         <button
           type="button"
           className="ex-arrange-fs"
           onClick={() => void toggleImmersive()}
           aria-pressed={immersive}
-          aria-label={immersive ? 'Exit fullscreen' : 'Fullscreen'}
-          title={immersive ? 'Exit fullscreen' : 'Fullscreen'}
+          aria-label={immersive ? 'Leave fullscreen' : 'Fullscreen'}
+          title={immersive ? 'Leave fullscreen' : 'Fullscreen'}
         >
-          {immersive ? '✕' : '▣'}
+          {immersive ? (
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M9 9V4.5M9 9H4.5M9 9 4 4M9 15v4.5M9 15H4.5M9 15l-5 5M15 9h4.5M15 9V4.5M15 9l5-5M15 15h4.5M15 15v4.5M15 15l5 5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <path d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0-5 5M4 16v4m0 0h4m-4 0 5-5m11 5-5-5m5 5v-4m0 4h-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          )}
         </button>
         <button
           type="button"
           className="ex-arrange-return"
-          onClick={onClose}
+          onClick={closeDesk}
           aria-label={closeLabel}
           title={closeLabel}
         >
-          {closeLabel === 'Close' ? '✕' : closeLabel}
+          {closeLabel}
+        </button>
+        </div>
+        </div>
+        {!locked ? (
+        <div className="ex-arrange-wall-tools">
+        <div className="ex-arrange-fitbar">
+          <button
+            type="button"
+            className={`ex-arrange-guide${guides ? ' is-on' : ''}`}
+            aria-pressed={guides}
+            title="Show how the frames sit inside the export"
+            onClick={() => setGuides((v) => !v)}
+          >
+            Guide
+          </button>
+          <label
+            className="ex-arrange-size"
+            title="Frame size, and the space between them"
+          >
+            <span>Size</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(hang * 100)}
+              aria-label="Frame size"
+              style={uiSurface(pale ? '#f5f0e8' : '#080606')}
+              onChange={(e) => setHang(Number(e.target.value) / 100)}
+            />
+          </label>
+        </div>
+        <button
+          type="button"
+          className={`ex-arrange-auto${matDepth === 2 ? ' is-on' : ''}`}
+          onClick={() => setMatDepth((d) => (d === 2 ? 1 : 2))}
+          title={matDepth === 2 ? 'Usual mat. Tap to widen the gap.' : 'Widen the mat between the picture and the frame.'}
+          aria-pressed={matDepth === 2}
+          aria-label={matDepth === 2 ? 'Wide mat' : 'Widen the mat'}
+        >
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
+            <rect x="1.5" y="1.5" width="13" height="13" rx="1" fill="none" stroke="currentColor" strokeWidth="1.2" />
+            <rect x="4.2" y="4.2" width="7.6" height="7.6" rx="0.5" fill="none" stroke="currentColor" strokeWidth="1.1" />
+          </svg>
+        </button>
+        </div>
+        ) : null}
+        {helpOpen ? (
+          <aside className="ex-arrange-help" role="dialog" aria-label="Atelier help">
+            <div className="ex-arrange-help-head">
+              <p>Atelier</p>
+              <button type="button" className="ex-arrange-help-close" onClick={() => setHelpOpen(false)}>
+                Close
+              </button>
+            </div>
+            <dl>
+              {ATELIER_HELP.map((item) => (
+                <div key={item.name}>
+                  <dt>{item.name}</dt>
+                  <dd>{item.body}</dd>
+                </div>
+              ))}
+            </dl>
+          </aside>
+        ) : null}
+        <button type="button" className="ex-arrange-bar-fold" aria-label="Hide the bar" onClick={() => setBarShut(true)}>
+          <span aria-hidden="true">^</span>
         </button>
       </header>
+      <button type="button" className="ex-arrange-bar-peek" aria-label="Show the bar" onClick={() => setBarShut(false)}>
+        <span aria-hidden="true">v</span>
+      </button>
+      {!locked ? (
+        <SitLine active={sitting} token={sitKey} onDone={drawHang} />
+      ) : null}
 
-      {roomOpen ? (
+      {roomOpen && !locked ? (
         <aside className="ex-arrange-room-panel" aria-label="Room">
-          <p className="ex-arrange-room-label">Wall</p>
-          <div className="ex-arrange-room-row" role="group" aria-label="Wall papers">
-            {WALL_PAPERS.filter((p) => p.id !== 'umber').map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className={`ex-arrange-paper${wallPaperId === p.id ? ' is-on' : ''}`}
-                style={{ backgroundImage: `url(${p.src})`, backgroundColor: p.hex }}
-                title={p.name}
-                aria-label={p.name}
-                aria-pressed={wallPaperId === p.id}
-                onClick={() => {
-                  setWallPaperId(p.id);
-                  setWallColor(p.hex);
-                }}
-              />
-            ))}
-          </div>
           <p className="ex-arrange-room-label">Frame</p>
           <div className="ex-arrange-room-row" role="group" aria-label="Frame">
             {FRAME_TONES.map((t) => (
@@ -899,12 +2076,27 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
               </button>
             ))}
           </div>
+          <p className="ex-arrange-room-label">Mat</p>
+          <label className="ex-arrange-mat-pick">
+            <select
+              value={matColour}
+              aria-label="Mat colour"
+              onChange={(e) => setMatColour(e.target.value)}
+            >
+              {MAT_COLOURS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <p className="ex-arrange-room-label">Step</p>
           <div className="ex-arrange-room-row" role="group" aria-label="Step back">
             <button
               type="button"
               className={`ex-arrange-mode${step === 0 ? ' is-on' : ''}`}
               onClick={() => setStep(0)}
+              aria-pressed={step === 0}
             >
               Regular
             </button>
@@ -913,66 +2105,145 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
               className={`ex-arrange-mode${step === 1 ? ' is-on' : ''}`}
               onClick={() => setStep(1)}
               title="Step back"
+              aria-pressed={step === 1}
             >
               X1
             </button>
+            <button
+              type="button"
+              className={`ex-arrange-mode${step === 2 ? ' is-on' : ''}`}
+              onClick={() => setStep(2)}
+              title="Step further back"
+              aria-pressed={step === 2}
+            >
+              X2
+            </button>
+          </div>
+          <p className="ex-arrange-room-label">Grey</p>
+          <div className="ex-arrange-room-row" role="group" aria-label="Grey walls">
+            {WALLS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`ex-arrange-swatch${sameHex(wallColor, c) && !wallPaperId ? ' is-on' : ''}`}
+                style={{ background: c }}
+                aria-label={`Wall ${c}`}
+                onClick={() => {
+                  setWallColor(c);
+                  setWallPaperId(null);
+                }}
+              />
+            ))}
+          </div>
+          <p className="ex-arrange-room-label">Paper</p>
+          <div className="ex-arrange-room-row" role="group" aria-label="Wall papers">
+            {WALL_PAPERS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`ex-arrange-paper${wallPaperId === p.id ? ' is-on' : ''}`}
+                style={paperStyle(p)}
+                title={p.name}
+                aria-label={p.name}
+                aria-pressed={wallPaperId === p.id}
+                onClick={() => {
+                  setWallPaperId(p.id);
+                  setWallColor(p.hex);
+                }}
+              />
+            ))}
+          </div>
+          <p className="ex-arrange-room-label">Paint</p>
+          <div className="ex-arrange-paints" role="listbox" aria-label="House paints">
+            {[PAINT_CHART, PAINT_LIBRARY].map((chart, chartIndex) => (
+              <span key={chartIndex} className="ex-arrange-paints-block">
+                {chartIndex > 0 ? <span className="ex-arrange-paints-rule" role="separator" /> : null}
+                {chart.flat().map((p) => (
+                  <button
+                    key={p.name}
+                    type="button"
+                    role="option"
+                    aria-selected={sameHex(wallColor, p.hex) && !wallPaperId}
+                    className={`ex-arrange-paint${sameHex(wallColor, p.hex) && !wallPaperId ? ' is-on' : ''}`}
+                    style={{ background: p.hex }}
+                    title={p.name}
+                    aria-label={p.name}
+                    onClick={() => {
+                      setWallColor(p.hex);
+                      setWallPaperId(null);
+                      setPaintHint(p.name);
+                    }}
+                  />
+                ))}
+              </span>
+            ))}
+            <p className="ex-arrange-paints-name">{paintHint ?? paintName ?? 'House paints'}</p>
           </div>
         </aside>
       ) : null}
 
       <div
-        className={`ex-arrange-wall is-${frames} is-step-${step} is-frame-${frameTone}${autoFrame ? ' is-auto' : ''}${deepMat ? ' is-mat' : ''}`}
+        className={`ex-arrange-wall is-${count} is-step-${step} is-frame-${frameTone} is-mat-${matDepth}${autoFrame ? ' is-auto' : ''}${hangLayout.rows > 1 ? ' is-multirow' : ''}`}
+        data-layout={hangLayout.id}
         style={{
           ['--hang' as string]: String(hang),
           ['--sum-ar' as string]: String(sumAr),
-          ['--n' as string]: String(frames),
-          ['--gap-n' as string]: String(Math.max(0, frames - 1)),
+          ['--cols' as string]: String(hangLayout.cols),
+          ['--rows' as string]: String(hangLayout.rows),
+          ['--n' as string]: String(hangLayout.cols),
+          ['--gap-n' as string]: String(Math.max(0, hangLayout.cols - 1)),
+          ...uiSurface(wallPaper?.hex ?? wallColor),
+          ...(MAT_COLOURS.find((c) => c.id === matColour)?.hex
+            ? { ['--frame-mat' as string]: MAT_COLOURS.find((c) => c.id === matColour)!.hex }
+            : {}),
         }}
         onPointerDown={(e) => {
           if (!hangReady) return;
           const t = e.target as HTMLElement;
-          if (t.closest('.ex-arrange-slot, .ex-arrange-auto, .ex-arrange-tight, button, a, input, label')) {
+          if (t.closest('.ex-arrange-slot, .ex-arrange-auto, .ex-arrange-tight, .ex-arrange-fitbar, button, a, input, label')) {
             return;
           }
           window.clearTimeout(trayClose.current);
           setTrayOpen(false);
         }}
       >
-        <button
-          type="button"
-          className={`ex-arrange-auto${deepMat ? ' is-on' : ''}`}
-          onClick={() => setDeepMat((v) => !v)}
-          title="Widen the mat between the work and the frame"
-          aria-pressed={deepMat}
-          aria-label="Reframe mat"
-        >
-          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
-            <rect x="1.5" y="1.5" width="13" height="13" rx="1" fill="none" stroke="currentColor" strokeWidth="1.2" />
-            <rect x="4.2" y="4.2" width="7.6" height="7.6" rx="0.5" fill="none" stroke="currentColor" strokeWidth="1.1" />
-          </svg>
-        </button>
         <div
-          className={`ex-arrange-cluster${hangHasMotion ? ' has-q' : ''}${slots.some((w) => w && qShow[w.id]) ? ' is-q-show' : ''}`}
+          className={`ex-arrange-crop${guides ? ' is-guides' : ''}`}
+          ref={cropRef}
+        >
+        <div
+          className={`ex-arrange-cluster${hangHasMotion ? ' has-q' : ''}${visibleSlots.some((w) => w && qShow[w.id]) ? ' is-q-show' : ''}`}
           ref={hangRef}
         >
-          {slots.map((work, i) => {
+          {visibleSlots.map((work, i) => {
+            const col = i % hangLayout.cols;
+            const row = Math.floor(i / hangLayout.cols);
             const ar = slotArs[i] ?? EMPTY_AR;
             const tiers = work ? mediaTiersFor(work) : [];
             const video = Boolean(
               work && !stillOnly[work.id] && isVideoWork(work) && tiers.some((t) => t.kind === 'video'),
             );
             const tierId = work ? quality[work.id] || defaultTierId(tiers) : '1080';
+            const local = Boolean(work && isUploadWork(work));
+            const hung = work && !local ? hangFor(work) : null;
             return (
               <div
                 key={i}
                 data-slot={i}
+                style={{
+                  gridColumn: col + 1,
+                  gridRow: row * 2 + 1,
+                  marginTop: row > 0 ? 'var(--gap)' : undefined,
+                }}
                 className={`ex-arrange-slot${active === i ? ' is-active' : ''}${work ? ' has-art' : ''}${dragFromSlot === i ? ' is-dragging' : ''}`}
                 aria-current={active === i ? 'true' : undefined}
                 onDragOver={(e) => {
+                  if (locked) return;
                   e.preventDefault();
                   setActive(i);
                 }}
                 onDrop={(e) => {
+                  if (locked) return;
                   e.preventDefault();
                   const fromRaw = e.dataTransfer.getData('text/slot-index');
                   const from =
@@ -987,6 +2258,7 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
                   }
                 }}
                 onClick={() => {
+                  if (locked) return;
                   if (skipSlotClick.current) {
                     skipSlotClick.current = false;
                     return;
@@ -996,7 +2268,7 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
                   if (work) flashQuality(work.id);
                 }}
                 onPointerDown={(e) => {
-                  if (!work) return;
+                  if (locked || !work) return;
                   if ((e.target as HTMLElement).closest('button')) return;
                   hangDrag.current = { from: i, x: e.clientX, y: e.clientY, moved: false };
                 }}
@@ -1047,15 +2319,23 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
                             return { ...prev, [work.id]: { w, h } };
                           });
                         };
+                        const stepNow = stillStep[work.id] || 0;
+                        const stillKey = `${work.id}:still:${stepNow}`;
+                        const stillSrc = local
+                          ? work.mediaUrl || ''
+                          : withAgain(
+                              hangStill(work, stepNow),
+                              (againCount.current[stillKey] ?? 0) + (pass[work.id] ?? 0) * 10,
+                            );
+                        const videoKey = `${work.id}:video:${tierId}`;
+                        const videoSrc = activeTier
+                          ? withAgain(activeTier.url, againCount.current[videoKey] ?? 0)
+                          : '';
                         return video && activeTier ? (
                           <video
-                            key={activeTier.url}
-                            src={activeTier.url}
-                            poster={
-                              work.originCoverUrl && !/\.gif(\?|$)/i.test(work.originCoverUrl)
-                                ? catalogueThumbUrl(work.originCoverUrl, 900) || work.originCoverUrl
-                                : stillCoverSrc(work) || undefined
-                            }
+                            key={`${activeTier.url}:${againCount.current[videoKey] ?? 0}`}
+                            src={videoSrc}
+                            poster={hangStill(work) || undefined}
                             muted
                             loop
                             autoPlay
@@ -1066,31 +2346,53 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
                               noteRatio(v.videoWidth, v.videoHeight);
                               void v.play().catch(() => {});
                             }}
+                            onLoadedData={(e) => {
+                              if (e.currentTarget.videoWidth > 0) shown.current.add(work.id);
+                            }}
                             onCanPlay={(e) => {
                               void e.currentTarget.play().catch(() => {});
                             }}
                             onError={() => {
-                              const lower = lowerTierId(tiers, tierId);
-                              if (lower) {
-                                setQuality((prev) => ({ ...prev, [work.id]: lower }));
-                              } else {
-                                setStillOnly((prev) => ({ ...prev, [work.id]: true }));
-                              }
+                              noteMiss(videoKey, () => {
+                                const lower = lowerTierId(tiers, tierId);
+                                if (lower) {
+                                  setQuality((prev) => ({ ...prev, [work.id]: lower }));
+                                } else {
+                                  setStillOnly((prev) => ({ ...prev, [work.id]: true }));
+                                }
+                              });
+                            }}
+                          />
+                        ) : stillSrc ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            key={work.id}
+                            src={local ? stillSrc : hung?.url1280 || stillSrc}
+                            srcSet={!local && hung ? `${hung.url1280} 1280w, ${hung.url} 2560w` : undefined}
+                            sizes="(max-width: 820px) 80vw, 40vw"
+                            alt={work.title}
+                            draggable={false}
+                            decoding="async"
+                            onLoad={(e) => {
+                              if (e.currentTarget.naturalWidth > 0) shown.current.add(work.id);
+                              noteRatio(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
+                            }}
+                            onError={() => {
+                              if (local) return;
+                              const sources = hangSources(work);
+                              noteMiss(stillKey, () => {
+                                if (stepNow + 1 < sources.length) {
+                                  setStillStep((prev) => ({ ...prev, [work.id]: stepNow + 1 }));
+                                  return;
+                                }
+                                if ((pass[work.id] ?? 0) >= 2) return;
+                                setPass((prev) => ({ ...prev, [work.id]: (prev[work.id] ?? 0) + 1 }));
+                                setStillStep((steps) => ({ ...steps, [work.id]: 0 }));
+                              });
                             }}
                           />
                         ) : (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={hangStill(work)}
-                            alt={work.title}
-                            draggable={false}
-                            loading="eager"
-                            decoding="async"
-                            onLoad={(e) => {
-                              const img = e.currentTarget;
-                              noteRatio(img.naturalWidth, img.naturalHeight);
-                            }}
-                          />
+                          <span className="ex-arrange-empty">{work.title}</span>
                         );
                       })()
                     ) : (
@@ -1103,7 +2405,9 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
               </div>
             );
           })}
-          {slots.map((work, i) => {
+          {visibleSlots.map((work, i) => {
+            const col = i % hangLayout.cols;
+            const row = Math.floor(i / hangLayout.cols);
             const tiers = work ? mediaTiersFor(work) : [];
             const workId = work?.id;
             const show = Boolean(work && workId && isVideoWork(work) && tiers.length > 1);
@@ -1112,6 +2416,7 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
               <div
                 key={`q-${i}`}
                 className="ex-arrange-q-cell"
+                style={{ gridColumn: col + 1, gridRow: row * 2 + 2 }}
                 onClick={(e) => e.stopPropagation()}
                 onPointerDown={(e) => e.stopPropagation()}
               >
@@ -1136,27 +2441,15 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
             );
           })}
         </div>
-        <label
-          className="ex-arrange-tight"
-          title="Hang tightness — larger frames, closer together"
-          onClick={(e) => e.stopPropagation()}
-          onPointerDown={(e) => e.stopPropagation()}
-        >
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={1}
-            value={Math.round(hang * 100)}
-            aria-label="Hang tightness"
-            onChange={(e) => setHang(Number(e.target.value) / 100)}
-          />
-        </label>
+        </div>
+
       </div>
 
+      {!locked ? (
       <div
         ref={trayRef}
         className={`ex-arrange-tray${trayOpen ? ' is-open' : ''}${active != null ? ' has-spot' : ''}`}
+        style={uiSurface(pale ? '#f5f0e8' : '#080606')}
       >
         <span className="ex-arrange-spot" aria-hidden />
         <p className="ex-arrange-cue">Click a frame to select it, then choose a work.</p>
@@ -1179,16 +2472,16 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
           <p className="ex-arrange-hint">
             {active == null
               ? 'Drag a work onto a frame, or drag a hung work onto another frame to swap.'
-              : `Placing in frame ${active + 1} of ${frames} — drag hung works to rearrange.`}
+              : `Placing in frame ${active + 1} of ${count} — drag hung works to rearrange.`}
           </p>
-          {closeLabel !== 'Close' ? (
-            <button type="button" className="ex-arrange-return-foot" onClick={onClose}>
+          {!sparse && closeLabel !== 'Close' ? (
+            <button type="button" className="ex-arrange-return-foot" onClick={closeDesk}>
               {closeLabel}
             </button>
           ) : null}
           <div className="ex-arrange-strip" role="list">
             {uniqueWorks.map((work) => {
-              const used = slots.some((s) => s?.id === work.id);
+              const used = visibleSlots.some((s) => s?.id === work.id);
               return (
                 <button
                   key={work.id}
@@ -1203,7 +2496,7 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
                   }}
                   onDragEnd={() => setDragId(null)}
                   onClick={() => {
-                    const slot = active ?? slots.findIndex((s) => !s);
+                    const slot = active ?? visibleSlots.findIndex((s) => !s);
                     if (slot >= 0) place(slot, work);
                   }}
                   title={work.title}
@@ -1216,6 +2509,7 @@ export function ArrangeWall({ works, catalogue, seed, onClose, onObserve, closeL
           </div>
         </div>
       </div>
+      ) : null}
     </motion.div>
   );
 }

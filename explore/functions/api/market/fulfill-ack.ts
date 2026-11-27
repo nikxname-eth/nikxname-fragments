@@ -1,8 +1,11 @@
-import { ARTIST_MINT_WALLET } from '../../../lib/collectors';
 import { decodeEventLog } from 'viem';
+import { findNikxContract } from '../../../lib/contracts';
+import { addSoon, GARDEN_HOLD_PREFIX, holderOfTransfer, soonKey, type SoonHold } from '../../../lib/gardenSoon';
 import { seaportAbi } from '../../../lib/seaport/abi';
 import { SEAPORT_1_6 } from '../../../lib/seaport/constants';
+import { parseComponents } from '../../../lib/seaport/codec';
 import { getOrderStatus, publicClientFor } from '../../../lib/seaport/client';
+import { fillBookUpdate, nftFromListing, nftFromOffer } from '../../../lib/seaport/validate';
 import { bustCaches, casIndex, dropRef, readIndex, readOrder, writeOrder, type Kv } from '../../../lib/marketKv';
 
 type Env = { GARDEN_EGG?: Kv };
@@ -60,11 +63,29 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
       /* not this event */
     }
   }
-  if (!filledLog && status.totalFilled === 0n) {
-    return json({ ok: false, error: 'not_filled' }, 409);
+  let offerAmount = 1n;
+  try {
+    const components = parseComponents(order.parameters);
+    const nft = order.kind === 'listing' ? nftFromListing(components) : nftFromOffer(components);
+    if (nft?.qty && nft.qty > 0n) offerAmount = nft.qty;
+  } catch {
+    return json({ ok: false, error: 'components' }, 400);
   }
-  if (status.isCancelled && status.totalFilled === 0n) {
-    return json({ ok: false, error: 'cancelled' }, 409);
+  const decision = fillBookUpdate({
+    filledLog,
+    totalFilled: status.totalFilled,
+    offerAmount,
+    cancelled: status.isCancelled,
+  });
+  if (decision === 'reject') return json({ ok: false, error: 'not_filled' }, 409);
+  if (decision === 'keep') return json({ ok: true, partial: true });
+
+  if (order.kind === 'listing') {
+    const prior = await readIndex(kv);
+    const title = prior.listings.find(
+      (ref) => ref.orderHash.toLowerCase() === order.orderHash.toLowerCase(),
+    )?.title;
+    await rememberHolder(kv, order, receipt, title);
   }
 
   order.status = 'filled';
@@ -89,6 +110,42 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
     }
   }
   await bustCaches(kv);
-  void ARTIST_MINT_WALLET;
   return json({ ok: true, orderHash: order.orderHash, txHash });
 };
+
+async function rememberHolder(
+  kv: Kv,
+  order: { contract: string; tokenId: string; seriesId: string; chain: string },
+  receipt: { from: string; logs: { address: string; topics: string[]; data: string }[] },
+  title?: string,
+) {
+  const col = findNikxContract(order.contract);
+  const holder =
+    holderOfTransfer(receipt.logs, order.contract, order.tokenId) ||
+    receipt.from.toLowerCase();
+  if (!/^0x[a-f0-9]{40}$/.test(holder)) return;
+  const next: SoonHold = {
+    seriesId: col?.seriesId || order.seriesId,
+    collection: col?.label || order.seriesId,
+    contract: (col?.address || order.contract).toLowerCase(),
+    chain: col?.chain || order.chain,
+    tokenId: order.tokenId,
+    name: title || `${col?.label || 'Work'} #${order.tokenId}`,
+    at: Date.now(),
+  };
+  let current: SoonHold[] = [];
+  try {
+    const raw = await kv.get(soonKey(holder));
+    if (raw) current = JSON.parse(raw) as SoonHold[];
+  } catch {
+    current = [];
+  }
+  await kv.put(soonKey(holder), JSON.stringify(addSoon(current, next)), {
+    expirationTtl: 60 * 60 * 6,
+  });
+  try {
+    await kv.delete?.(GARDEN_HOLD_PREFIX + holder);
+  } catch {
+    /* the next garden read still mixes the new piece in */
+  }
+}

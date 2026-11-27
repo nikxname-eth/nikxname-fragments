@@ -247,6 +247,13 @@ export function isolateManifoldClaimWidget(activeInstanceId: string): () => void
   for (const el of hosts) {
     const id = el.getAttribute('data-id') || '';
     const wrap = el.closest('.mint-btn-wrap') as HTMLElement | null;
+    const inFinaleFlow = Boolean(
+      el.closest('.finale-claim-panel') ||
+      (wrap?.classList.contains('finale-mint-wrap') &&
+        wrap.closest('.finale-shell, .finale-main')),
+    );
+    // Burnout (3488583920) and any host outside the Fragments finale stay clickable.
+    if (id === '3488583920' || !inFinaleFlow) continue;
     const target = wrap || el;
     if (id === activeInstanceId && el.closest('.finale-claim-panel')) {
       // keep active finale widget

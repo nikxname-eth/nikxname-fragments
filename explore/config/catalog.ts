@@ -15,7 +15,9 @@ import {
 } from '../../src/config/artist';
 import { afbFragmentCopies, afbFragmentTokenIds, getChainWorksForSeries } from '../lib/chainWorks';
 import { getMarketWorks } from '../lib/market';
+import { documentedFps } from '../lib/mediaRates';
 import { resolveCatalogueCover } from '../lib/previews';
+import { isWorkReleased } from '../lib/release';
 
 export type SeriesId =
   | 'a-familiar-burn'
@@ -24,7 +26,9 @@ export type SeriesId =
   | 'for-her'
   | 'for-you'
   | 'one-of-ones'
-  | 'market';
+  | 'side-notes'
+  | 'market'
+  | 'uploads';
 
 export type WorkKind = 'fragment' | 'series' | 'edition' | 'market';
 
@@ -48,6 +52,9 @@ export type ExploreWork = {
   /** Highest encode (e.g. 11K) — Theatre loads only when requested */
   mediaUrlMax?: string;
   mediaType?: 'image' | 'video';
+  /** Oriented pixel size for a picture kept on this device. */
+  w?: number;
+  h?: number;
   manifoldUrl?: string;
   rasterUrl?: string;
   openSeaUrl?: string;
@@ -63,8 +70,10 @@ export type ExploreWork = {
   collectionLabel?: string;
   sort: number;
   editionCount?: number;
-  /** Encode / hang frame rate when the master is a known constant (Embers = 24). */
+  /** Frame rate of the file a hang encodes, measured from that master. */
   nativeFps?: number;
+  /** Exact master length in seconds, when an export must match the cut. */
+  nativeSeconds?: number;
   voidSubgroup?: 'artwork' | 'flutter-editions' | 'guardians';
 };
 
@@ -101,8 +110,7 @@ export const LIVE_SITE = 'https://nikxart.xyz';
 export const X_PROFILE = 'https://x.com/nikxname';
 
 /**
- * Artist voice - Manifold bio, public X (@nikxname), and the living practice.
- * WHO? section shows full bio (no read-more); short lines feed gems / footer.
+ * Artist voice. Short lines show on Who; the longer lines sit behind Read more.
  */
 export const ARTIST = {
   name: 'Nikxname',
@@ -110,13 +118,21 @@ export const ARTIST = {
   role: 'Artist',
   portrait:
     'https://assets.manifold.xyz/original/7185bec68793d1e8d6fd6c90cd8cb679d23647607064137598a798711958012c.jpg',
-  /**
-   * Full bio for WHO? section (always shown, no read-more).
-   * Paragraph break after model building for easier reading.
-   */
   bioParagraphs: [
-    `Nik is a visionary digital artist whose journey in creation spans decades, beginning in his youth with acrylic painting, sculpting, and intricate model building.`,
-    `These early explorations fostered a profound, multifaceted perspective - one that weaves emotional depth with documentary-like precision, capturing both the chaos of existence and the quiet beauty of fleeting moments. Today, he channels this into digital painting, leveraging blockchain technology to immortalise the present's ephemeral essence, turning virtual brushstrokes into timeless Life Impressions. At the heart of his practice is a commitment to iterative growth and stillness amid turmoil. His art serves as a bridge between personal introspection and communal connection.`,
+    "I've painted since I was young.. acrylic, sculpture, models.",
+    'Decades on, the brush is digital.',
+    'Chaos and quiet, painted so a fleeting moment can remain.',
+    'Stillness amid turmoil.. held on-chain.',
+  ],
+  bioMore: [
+    "Nik's practice spans decades.",
+    'It began in his youth with acrylic painting, sculpting and model building.',
+    'Those years shaped how he sees.. emotional depth with documentary precision,',
+    'the chaos of existence and the quiet of fleeting moments.',
+    'Today he paints on a digital canvas and holds the work on-chain,',
+    'turning brushstrokes into Life Impressions.',
+    'At the centre.. iterative growth, and stillness amid turmoil.',
+    'The work moves from personal introspection to communal connection.',
   ],
   /** Primary ethos (footer / closing band only - not repeated under bio) */
   ethos: 'Create more than you consume.',
@@ -124,25 +140,22 @@ export const ARTIST = {
   quoteSecondary: 'Telling Human Stories',
   /** Museum "world" notes - inviting, not platform thesis */
   worldTitle: 'Enter the world',
-  worldKicker: 'A living practice',
-  worldLead:
-    'Not a Marketplace, but a theatre for human stories, held on-chain so that our presence can outlast the scroll.',
+  worldLead: [
+    'Not a marketplace.. a theatre for human stories.',
+    'Held on-chain, so our presence outlasts the scroll.',
+  ],
   gems: [
     {
       title: 'Brushstrokes as memory',
-      body: 'Each work is a document of feeling - chaos and quiet, painted so a fleeting moment can remain.',
+      body: 'Each work is a document of feeling.. painted so a moment can remain.',
     },
     {
       title: 'Stillness amid turmoil',
-      body: 'The Void, Life Impressions, and the Fragments all circle the same question: how do we stay human while the world moves too fast?',
-    },
-    {
-      title: 'Create more than you consume',
-      body: 'An ethos spoken on X and lived in the studio - iterative growth, less noise, more making.',
+      body: 'The Void, Life Impressions and the Fragments ask one question..\nhow do we stay human while the world moves too fast?',
     },
     {
       title: 'Stories through brushstrokes',
-      body: 'From dedications For Her.. and For You.. to singular 1/1s - relational, painterly, never generic.',
+      body: 'From For Her.. and For You.. to the 1 of 1.',
     },
   ],
 };
@@ -153,9 +166,8 @@ export const SERIES: ExploreSeries[] = [
     id: 'a-familiar-burn',
     label: 'A Familiar Burn',
     tagline: 'Together It Blooms · Fragments I-XXVII',
-    lead: 'The full Blossom canvas above — still or animated — then all twenty-seven fragments in order.',
-    description:
-      'The full Blossom canvas above — still or animated — then all twenty-seven fragments in order.',
+    lead: '',
+    description: '',
     manifoldUrl: MANIFOLD_CREATOR,
     rasterUrl: RASTER_SERIES['a-familiar-burn'],
   },
@@ -164,7 +176,7 @@ export const SERIES: ExploreSeries[] = [
     label: 'The Void',
     tagline: 'A journey into the depths of the abyss.',
     lead: 'A 44-piece impressionistic meditation on existence, framed by Into The Void and Into The Abyss.',
-    description: `“The Void” is a 44-piece impressionistic collection that defies silence, offering a profound meditation on existence. This series is shaped by the interplay of water, sky, clouds, and the spaces in between, anchored by two monumental works: “Into the Void” and “Into The Abyss.” These pieces frame 42 square visions, each a testament of resilience through rigorous mark making.
+    description: `“The Void” is a 44-piece impressionistic collection that defies silence, offering a meditation on existence. This series is shaped by the interplay of water, sky, clouds, and the spaces in between, anchored by two monumental works: “Into the Void” and “Into The Abyss.” These pieces frame 42 square visions, each a testament of resilience through rigorous mark making.
 
 This series emerged during a time of personal adversity, recovering from a hand injury, finding solace and inspiration in the vastness of nature and the cosmos. Constraint turned method and style, “The Void” reflects a contemplative exploration of life’s mysteries, capturing the essence of existence through my artistic lens.
 
@@ -186,35 +198,41 @@ Each piece is hand-crafted to capture not only personal micro-moments and emotio
   {
     id: 'for-her',
     label: 'For Her..',
-    tagline: 'Intimate dedications · Base',
-    lead: 'Dedicated to Moms around the world. A series of five roses — each with their own story to tell. Digital flowers, the kind that last forever.',
-    description: `Dedicated to the incredible Moms around the world in celebration of Mother's Day. A series of 5 roses — based around culture, with a solid foundation and a blooming variety of petals. Each with their own story to tell.
-
-Forget the real flowers. Digital flowers are the kind that last forever.
-
-Those who originally minted a full set were rewarded with PearlsNRoses as a thank you.`,
+    tagline: 'Intimate dedications',
+    lead: 'Dedicated to Moms around the world. A series of five roses, each with its own story to tell.',
+    description:
+      "Dedicated to the incredible Moms around the world in celebration of Mother's Day. A series of 5 roses — based around culture, with a solid foundation and a blooming variety of petals. Each with their own story to tell.",
     manifoldUrl: MANIFOLD_CREATOR,
     rasterUrl: RASTER_SERIES['for-her'],
   },
   {
     id: 'for-you',
     label: 'For You..',
-    tagline: 'Intimate dedications',
-    lead: 'A 12-part love story in digitally painted roses — gifting art over ephemeral flowers, at a cost comparable to the real thing.',
-    description: `A transformative 12-part love story told through digitally painted roses on the Ethereum Blockchain (L1), celebrating love and the act of gifting art over ephemeral flowers.
+    tagline: 'Twelve roses, one love story',
+    lead: 'A 12-part love story in digitally painted roses — gifting art over ephemeral flowers.',
+    description: `A 12-part love story told through digitally painted roses on the Ethereum Blockchain (L1), celebrating love and the act of gifting art over ephemeral flowers.
 
-An experiment where digital paintings are the roses, available at a cost comparable to real roses. An effort to expand our perspective of value — be it fleeting, or one that lasts forever.`,
+Roses are given, and then they fade. These were painted to be given, and to stay..`,
     manifoldUrl: MANIFOLD_CREATOR,
     rasterUrl: RASTER_SERIES['for-you'],
   },
   {
     id: 'one-of-ones',
-    label: '1/1s',
+    label: '1 of 1',
     tagline: 'Singular works',
-    lead: 'One-of-one digital paintings and animated works — complete worlds, each a unique on-chain object.',
+    lead: 'Singular works.. each its own world, held on-chain.',
     description:
       'One-of-one digital paintings and animated works from the Nikxname 1/1s contract - complete worlds, each a unique on-chain object.',
     manifoldUrl: 'https://manifold.xyz/@nikxnames-art/p/nikxname1of1s',
+  },
+  {
+    id: 'side-notes',
+    label: 'Side Notes',
+    tagline: 'Side Notes by Nikxname',
+    lead: 'Even the MUSE needs a break.. An open edition, now closed.',
+    description:
+      'Even the MUSE needs a break.. Burnout is an open edition on Side Notes by Nikxname, Ethereum mainnet.',
+    manifoldUrl: 'https://manifold.xyz/@nikxnames-art/id/3488583920',
   },
   {
     id: 'market',
@@ -306,7 +324,7 @@ export function getFragmentWorks(now = Date.now()): ExploreWork[] {
     pieces.push(piece);
   }
 
-  return pieces.map((piece) => {
+  return pieces.map((piece): ExploreWork => {
     const claim = CLAIM_INSTANCES[piece];
     const isLive = live === piece;
     const coverGif = fragmentCover(piece);
@@ -332,11 +350,11 @@ export function getFragmentWorks(now = Date.now()): ExploreWork[] {
       tags: isLive ? ['live'] : undefined,
       sort: piece,
       editionCount: afbFragmentCopies(piece),
-      nativeFps: 24,
+      nativeFps: documentedFps(video) ?? documentedFps(fragment4kUrl(piece)),
       tokenId: tokenIds[0],
       tokenIds,
     };
-  });
+  }).filter((work) => isWorkReleased(work.id, now));
 }
 
 /** Chain series - exclude A Familiar Burn contract dump (fragments only for that tab). */
@@ -346,10 +364,11 @@ const CHAIN_SERIES: SeriesId[] = [
   'for-you',
   'for-her',
   'one-of-ones',
+  'side-notes',
 ];
 
 export function getAllWorks(now = Date.now()): ExploreWork[] {
-  const chain = CHAIN_SERIES.flatMap((id) => getChainWorksForSeries(id));
+  const chain = CHAIN_SERIES.flatMap((id) => getChainWorksForSeries(id, now));
   return [...getFragmentWorks(now), ...chain, ...getMarketWorks()].sort(
     (a, b) => {
       if (a.seriesId !== b.seriesId) {
@@ -371,7 +390,7 @@ export function getWorksBySeries(seriesId: SeriesId | 'all', now = Date.now()): 
   if (seriesId === 'all') return getAllWorks(now);
   if (seriesId === 'a-familiar-burn') return getFragmentWorks(now);
   if (seriesId === 'market') return getMarketWorks();
-  return getChainWorksForSeries(seriesId);
+  return getChainWorksForSeries(seriesId, now);
 }
 
 export function getSeriesById(id: SeriesId): ExploreSeries | undefined {

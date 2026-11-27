@@ -1,10 +1,13 @@
 /**
  * GET /api/marche?fresh=1
- * Live Nikxname listings from OpenSea (created + collection) and Raster.
+ * Live Nikxname listings from the studio book, OpenSea, and Raster.
  */
 
 import { ARTIST_MINT_WALLET } from '../../lib/collectors';
 import { NIKX_CONTRACTS, findNikxContract } from '../../lib/contracts';
+import { KEYS, readFlags, readIndex, readOrder } from '../../lib/marketKv';
+import { parseComponents } from '../../lib/seaport/codec';
+import { assertListing } from '../../lib/seaport/validate';
 
 type Env = {
   OPENSEA_API_KEY?: string;
@@ -25,15 +28,18 @@ export type MarcheListing = {
   title: string;
   price?: string;
   href: string;
-  source: 'opensea' | 'raster';
+  source: 'opensea' | 'raster' | 'explore';
   image?: string;
+  orderHash?: string;
+  /** Studio ask can take payment on the Marché. */
+  buyOpen?: boolean;
 };
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Cache-Control': 'public, max-age=30',
 };
-const CACHE_KEY = 'marche:listings:v3';
+const CACHE_KEY = KEYS.marche;
 const CACHE_TTL = 60;
 
 const OS_SLUGS: { slug: string; chain: 'ethereum' | 'base' }[] = [
@@ -116,6 +122,7 @@ export const onRequestGet = async (context: { env: Env; request: Request }) => {
     osKey ? fromOpenSeaContracts(osKey, map) : Promise.resolve(),
     rasterKey ? fromRaster(rasterKey, map) : Promise.resolve(),
   ]);
+  await fromSite(kv, map);
 
   const listings = [...map.values()].sort((a, b) => a.seriesLabel.localeCompare(b.seriesLabel));
   const payload = {
@@ -124,6 +131,7 @@ export const onRequestGet = async (context: { env: Env; request: Request }) => {
     sources: {
       opensea: Boolean(osKey) || listings.some((l) => l.source === 'opensea'),
       raster: Boolean(rasterKey),
+      explore: listings.some((l) => l.source === 'explore'),
     },
     count: listings.length,
     listings,
@@ -137,6 +145,48 @@ export const onRequestGet = async (context: { env: Env; request: Request }) => {
   }
   return json(payload);
 };
+
+async function fromSite(kv: Env['GARDEN_EGG'], map: Map<string, MarcheListing>) {
+  if (!kv) return;
+  const [flags, index] = await Promise.all([readFlags(kv), readIndex(kv)]);
+  const now = Math.floor(Date.now() / 1000);
+  await Promise.all(
+    index.listings.map(async (ref) => {
+      const order = await readOrder(kv, ref.orderHash);
+      if (!order || order.kind !== 'listing' || order.status !== 'active') return;
+      const chain = order.chain === 'base' ? 'base' : 'ethereum';
+      let start = 0;
+      let end = 0;
+      try {
+        const c = parseComponents(order.parameters);
+        start = Number(c.startTime);
+        end = Number(c.endTime);
+        if (assertListing(c, chain)) return;
+      } catch {
+        return;
+      }
+      if (start > now + 30) return;
+      if (end > 0 && end < now) return;
+      const col = findNikxContract(order.contract);
+      const tokenId = String(order.tokenId || '').trim();
+      if (!col || !tokenId) return;
+      upsert(map, {
+        id: order.workId || `${col.seriesId}-${tokenId}`,
+        seriesId: col.seriesId,
+        seriesLabel: col.label,
+        tokenId,
+        contract: col.address,
+        chain,
+        title: ref.title || `${col.label} #${tokenId}`,
+        price: formatWei(order.priceWei),
+        href: itemHref(chain, col.address, tokenId),
+        source: 'explore',
+        orderHash: order.orderHash,
+        buyOpen: flags.publicBuyEnabled,
+      });
+    }),
+  );
+}
 
 async function osGet(url: string, key: string): Promise<unknown> {
   const res = await fetch(url, {

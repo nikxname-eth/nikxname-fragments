@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import Head from 'next/head';
 import {
   WOULD_IT_BANNER,
-  WOULD_IT_COLLECTION,
   WOULD_IT_LIST_ETH,
+  WOULD_IT_PANEL_A,
+  WOULD_IT_PANEL_B,
+  WOULD_IT_PANEL_C,
   WOULD_IT_PANEL_LIST_AT,
   WOULD_IT_PANEL_REVEAL_AT,
-  WOULD_IT_RASTER,
   WOULD_IT_SHARE,
   WOULD_PANELS,
   WOULD_SETS,
@@ -19,13 +20,13 @@ import {
   type WouldPanelRow,
 } from '../config/would-it';
 import { CanvasLook } from '../components/CanvasLook';
-import { LivePill } from '../components/LivePill';
+import { CollectorFold } from '../components/CollectorFold';
+import { ThemeGlyph } from '../components/Marks';
 import { willItLookSrc, willItPreviewSrc } from '../lib/willItWorks';
 
 const PAGE_URL = 'https://explore.nikxart.xyz/will-it';
 const PAGE_TITLE = 'Will It.. · Nikxname';
-const PAGE_DESC =
-  'A triptych: three canvases, one painting. To be revealed one panel at a time.';
+const PAGE_DESC = 'To be revealed one panel at a time.';
 
 function ReloadPrompt() {
   const [msg, setMsg] = useState<string | null>(null);
@@ -60,6 +61,7 @@ export default function WillItPage() {
   const [dark, setDark] = useState(true);
   const [showTop, setShowTop] = useState(false);
   const [look, setLook] = useState(false);
+  const [lookSet, setLookSet] = useState(false);
   const [lookPanel, setLookPanel] = useState<(typeof WOULD_PANELS)[number]>(1);
   const [market, setMarket] = useState<Record<string, WouldPanelRow>>({});
 
@@ -69,6 +71,23 @@ export default function WillItPage() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('view') === 'set') {
+      setLookSet(true);
+      setLook(true);
+    }
+  }, []);
+
+  const closeLook = () => {
+    setLook(false);
+    setLookSet(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('view') !== 'set') return;
+    url.searchParams.delete('view');
+    const next = `${url.pathname}${url.searchParams.toString() ? `?${url.searchParams}` : ''}${url.hash}`;
+    window.history.replaceState(window.history.state, '', next);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -115,13 +134,13 @@ export default function WillItPage() {
               Nikxname
             </a>
             <nav className="ex-nav-links" aria-label="Primary">
-              <a className="ex-nav-link" href="https://explore.nikxart.xyz">
+              <a className="ex-nav-link" href="/">
                 Explore
               </a>
-              <a className="ex-nav-link ex-nav-who" href="https://explore.nikxart.xyz/who">
+              <a className="ex-nav-link ex-nav-who" href="/who">
                 Who?
               </a>
-              <a className="ex-nav-link" href="https://explore.nikxart.xyz/marche">
+              <a className="ex-nav-link" href="/marche">
                 Marché
               </a>
             </nav>
@@ -133,10 +152,9 @@ export default function WillItPage() {
               onClick={() => setDark((v) => !v)}
               aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {dark ? '☀' : '☾'}
+              <ThemeGlyph dark={dark} />
             </button>
-            <LivePill />
-            <a className="ex-nav-garden" href="https://explore.nikxart.xyz/garden">
+            <a className="ex-nav-garden" href="/garden">
               Garden
             </a>
           </div>
@@ -145,7 +163,6 @@ export default function WillItPage() {
         <section className="ex-series-intro ex-collection-hero">
           <p className="ex-series-label">A Familiar Burn · 3 canvas artwork</p>
           <h1 className="ex-series-title">Will It..</h1>
-          <p className="ex-would-gold">A triptych: three canvases, one painting.</p>
           <p className="ex-series-desc">To be revealed one panel at a time</p>
         </section>
 
@@ -266,7 +283,7 @@ export default function WillItPage() {
               type="button"
               className="ex-would-panel-btn"
               onClick={() => setLook(true)}
-              aria-label={`Look closer at Panel 0${lookPanel}, true size`}
+              aria-label={`Observe Panel 0${lookPanel}, true size`}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -276,7 +293,7 @@ export default function WillItPage() {
                 decoding="async"
               />
             </button>
-            <p className="ex-would-panel-hint">click to observe</p>
+            <p className="ex-would-panel-hint">Observe</p>
             <div className="ex-would-panel-switch" role="tablist" aria-label="Panel">
               {WOULD_PANELS.map((n) => (
                 <button
@@ -295,22 +312,20 @@ export default function WillItPage() {
 
           <hr className="ex-would-rule" />
 
-          <footer className="ex-would-foot">
-            <LivePill />
-            <a className="ex-footer-who" href="https://explore.nikxart.xyz/who">
-              Who?
-            </a>
-            <a className="ex-read-more" href={WOULD_IT_COLLECTION}>
-              Full Collection | A Familiar Burn
-            </a>
-            <a
-              className="ex-read-more"
-              href={WOULD_IT_RASTER}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Secondary Market
-            </a>
+          <footer className="ex-footer">
+            <span className="ex-footer-copy">© 2026 Nikxname · A Familiar Burn</span>
+            <div className="ex-footer-links">
+              <a href="/marche">Marché</a>
+              <a
+                href="https://x.com/nikxname"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="@nikxname on X, opens in a new tab"
+              >
+                X
+              </a>
+              <CollectorFold />
+            </div>
           </footer>
         </div>
 
@@ -341,7 +356,17 @@ export default function WillItPage() {
           src={willItLookSrc(lookPanel)}
           alt={`Will It.. · Panel 0${lookPanel}`}
           title={`Will It.. · Panel 0${lookPanel}`}
-          onClose={() => setLook(false)}
+          onClose={closeLook}
+          setView={{
+            start: lookSet,
+            sources: [WOULD_IT_PANEL_A, WOULD_IT_PANEL_B, `${WOULD_IT_PANEL_C}?v=open`],
+            labels: [
+              'Will It.. Panel 01',
+              'Will It.. Panel 02',
+              'Will It.. Panel 03',
+            ],
+            onPick: (i) => setLookPanel(WOULD_PANELS[i] ?? 1),
+          }}
           nav={
             <div className="ex-would-panel-switch" role="tablist" aria-label="Panel">
               {WOULD_PANELS.map((n) => (

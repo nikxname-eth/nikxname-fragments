@@ -13,7 +13,22 @@ export function useMintTweetOverride() {
 
       const pieceNumber = resolveMintedPiece();
       const buttons = document.querySelectorAll<HTMLAnchorElement>('a.checkout-tweet-button');
-      buttons.forEach((button) => applyMintTweetOverride(button, pieceNumber));
+      const burnoutMint =
+        window.location.pathname.replace(/\/$/, '') === '/burnout' &&
+        document.querySelector('[data-widget="m-claim-buy-only"][data-id="3488583920"]');
+      buttons.forEach((button) => {
+        if (!burnoutMint) {
+          applyMintTweetOverride(button, pieceNumber);
+          return;
+        }
+        if (button.dataset.nikxartTweet === '1') return;
+        button.href =
+          'https://twitter.com/intent/tweet?text=' +
+          encodeURIComponent('Just collected Burnout by @Nikxname 🐸 on nikxart.xyz via @manifoldxyz') +
+          '&url=' +
+          encodeURIComponent('https://explore.nikxart.xyz/burnout');
+        button.dataset.nikxartTweet = '1';
+      });
     };
 
     const observer = new MutationObserver(rewriteTweetButtons);

@@ -1,15 +1,48 @@
-import { createPublicClient, http, type Chain } from 'viem';
+import { createPublicClient, fallback, http, type Chain } from 'viem';
 import { base, mainnet } from 'viem/chains';
 import { RPC, SEAPORT_1_6 } from './constants';
 import { erc1155Abi, erc721Abi, seaportAbi, wethAbi } from './abi';
 import type { HexAddr, OrderComponents } from './types';
 
+const RPCS: Record<'ethereum' | 'base', string[]> = {
+  ethereum: [RPC.ethereum, 'https://ethereum.publicnode.com', 'https://cloudflare-eth.com'],
+  base: [RPC.base, 'https://base.publicnode.com'],
+};
+
 export function publicClientFor(chain: 'ethereum' | 'base') {
   const viemChain: Chain = chain === 'base' ? base : mainnet;
   return createPublicClient({
     chain: viemChain,
-    transport: http(RPC[chain]),
+    transport: fallback(RPCS[chain].map((url) => http(url, { timeout: 8_000 }))),
   });
+}
+
+async function ethCall(chain: 'ethereum' | 'base', to: HexAddr, data: string): Promise<string> {
+  let last = 'chain_read';
+  for (const url of RPCS[chain]) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'eth_call',
+          params: [{ to, data }, 'latest'],
+        }),
+      });
+      if (!res.ok) {
+        last = `chain_read_${res.status}`;
+        continue;
+      }
+      const body = (await res.json()) as { result?: string; error?: { message?: string } };
+      if (body.result && body.result !== '0x') return body.result;
+      last = body.error?.message || 'chain_read';
+    } catch (err) {
+      last = err instanceof Error ? err.message : 'chain_read';
+    }
+  }
+  throw new Error(last);
 }
 
 export function chainIdOf(chain: 'ethereum' | 'base'): 1 | 8453 {
@@ -48,13 +81,11 @@ export async function onchainOrderHash(chain: 'ethereum' | 'base', c: OrderCompo
 }
 
 export async function ownerOf721(chain: 'ethereum' | 'base', token: HexAddr, tokenId: bigint) {
-  const client = publicClientFor(chain);
-  return client.readContract({
-    address: token,
-    abi: erc721Abi,
-    functionName: 'ownerOf',
-    args: [tokenId],
-  });
+  const data = `0x6352211e${tokenId.toString(16).padStart(64, '0')}`;
+  const result = await ethCall(chain, token, data);
+  const addr = `0x${result.replace(/^0x/, '').slice(-40)}`;
+  if (!/^0x[0-9a-f]{40}$/i.test(addr)) throw new Error('chain_read');
+  return addr as HexAddr;
 }
 
 export async function balanceOf1155(
@@ -63,13 +94,11 @@ export async function balanceOf1155(
   holder: HexAddr,
   tokenId: bigint,
 ) {
-  const client = publicClientFor(chain);
-  return client.readContract({
-    address: token,
-    abi: erc1155Abi,
-    functionName: 'balanceOf',
-    args: [holder, tokenId],
-  });
+  const data = `0x00fdd58e${holder.toLowerCase().replace(/^0x/, '').padStart(64, '0')}${tokenId
+    .toString(16)
+    .padStart(64, '0')}`;
+  const result = await ethCall(chain, token, data);
+  return BigInt(result);
 }
 
 export async function isApprovedForAll(

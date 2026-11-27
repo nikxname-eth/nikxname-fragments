@@ -8,6 +8,7 @@ import { jsonComponents, parseComponents } from '../../../lib/seaport/codec';
 import {
   assertListing,
   assertOffer,
+  assertOrderTimes,
   listingPriceWei,
   nftFromListing,
   nftFromOffer,
@@ -61,36 +62,48 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const workId = url.searchParams.get('work') || '';
   const full = url.searchParams.get('full') === 'offers';
   const index = await readIndex(kv);
+  const flags = await readFlags(kv);
   const listingRef = index.listings.find((r) => r.workId === workId);
   const offerRefs = index.offers.filter((r) => r.workId === workId);
+  const artist = Boolean(
+    await verifyArtistSig(
+      context.request.headers.get('X-Atelier-Address') || url.searchParams.get('address'),
+      context.request.headers.get('X-Atelier-Signature'),
+    ),
+  );
+  const now = Math.floor(Date.now() / 1000);
   let listing = null;
   if (listingRef) {
     const o = await readOrder(kv, listingRef.orderHash);
     if (o?.status === 'active') {
+      let startTime = 0;
+      let endTime = 0;
+      let studioShape = false;
+      try {
+        const c = parseComponents(o.parameters);
+        startTime = Number(c.startTime);
+        endTime = Number(c.endTime);
+        studioShape = assertListing(c, o.chain === 'base' ? 'base' : 'ethereum') === null;
+      } catch {
+        studioShape = false;
+      }
+      const buyable = studioShape && flags.publicBuyEnabled && startTime <= now && endTime > now;
       listing = {
         orderHash: o.orderHash,
         priceWei: o.priceWei,
         priceEth: formatEther(BigInt(o.priceWei)),
-        parameters: o.parameters,
-        signature: o.signature,
         chain: o.chain,
+        startTime,
+        endTime,
+        ...(artist || buyable ? { parameters: o.parameters, signature: o.signature } : {}),
       };
     }
-  }
-  let artist = false;
-  if (full) {
-    artist = Boolean(
-      await verifyArtistSig(
-        context.request.headers.get('X-Atelier-Address') || url.searchParams.get('address'),
-        context.request.headers.get('X-Atelier-Signature'),
-      ),
-    );
   }
   const offers = [];
   for (const ref of offerRefs) {
     const o = await readOrder(kv, ref.orderHash);
     if (o?.status !== 'active') continue;
-    if (artist) {
+    if (full && artist) {
       offers.push({
         orderHash: o.orderHash,
         priceWei: o.priceWei,
@@ -101,12 +114,18 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
         chain: o.chain,
       });
     } else {
+      let endTime = 0;
+      try {
+        endTime = Number(parseComponents(o.parameters).endTime);
+      } catch {
+        endTime = 0;
+      }
       offers.push({
         orderHash: o.orderHash,
         priceWei: o.priceWei,
         priceEth: formatEther(BigInt(o.priceWei)),
         offererShort: `${o.offerer.slice(0, 6)}…${o.offerer.slice(-4)}`,
-        endTime: Number((parseComponents(o.parameters) as OrderComponents).endTime),
+        endTime,
       });
     }
   }
@@ -114,11 +133,14 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
 };
 
 export const onRequestPost = async (context: { request: Request; env: Env }) => {
-  const url = new URL(context.request.url);
-  if (url.searchParams.get('action') === 'cancel-ack') {
-    return cancelAck(context);
+  try {
+    const url = new URL(context.request.url);
+    if (url.searchParams.get('action') === 'cancel-ack') return await cancelAck(context);
+    return await postOrder(context);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : 'failed';
+    return json({ ok: false, error: 'failed', detail: detail.slice(0, 180) }, 500);
   }
-  return postOrder(context);
 };
 
 async function postOrder(context: { request: Request; env: Env }) {
@@ -150,6 +172,8 @@ async function postOrder(context: { request: Request; env: Env }) {
   const kind = body.kind === 'offer' ? 'offer' : 'listing';
   const shape = kind === 'listing' ? assertListing(components, chain) : assertOffer(components, chain);
   if (shape) return json({ ok: false, error: shape }, 400);
+  const when = assertOrderTimes(components, Math.floor(Date.now() / 1000));
+  if (when) return json({ ok: false, error: when }, 400);
   const nft = kind === 'listing' ? nftFromListing(components) : nftFromOffer(components);
   if (!nft) return json({ ok: false, error: 'nft' }, 400);
   const col = findNikxContract(nft.token);
@@ -158,10 +182,30 @@ async function postOrder(context: { request: Request; env: Env }) {
 
   const chainId = chainIdOf(chain);
   const sig = String(body.signature || '') as `0x${string}`;
-  if (!sig.startsWith('0x')) return json({ ok: false, error: 'signature' }, 400);
-  const recovered = await recoverOrderOfferer(components, sig, chainId);
-  if (recovered.toLowerCase() !== components.offerer.toLowerCase()) {
+  if (!sig.startsWith('0x') || sig.length < 132) return json({ ok: false, error: 'signature' }, 400);
+  let recovered: `0x${string}`;
+  try {
+    recovered = await recoverOrderOfferer(components, sig, chainId);
+  } catch {
     return json({ ok: false, error: 'recover' }, 400);
+  }
+  if (recovered.toLowerCase() !== components.offerer.toLowerCase()) {
+    const other = chainId === 1 ? 8453 : 1;
+    try {
+      const alt = await recoverOrderOfferer(components, sig, other);
+      if (alt.toLowerCase() === components.offerer.toLowerCase()) {
+        return json({ ok: false, error: 'wrong_chain' }, 400);
+      }
+    } catch {
+      /* the signature is not a chain mismatch */
+    }
+    return json({ ok: false, error: 'recover' }, 400);
+  }
+  try {
+    const onchainCounter = await getCounter(chain, components.offerer);
+    if (onchainCounter !== components.counter) return json({ ok: false, error: 'counter' }, 400);
+  } catch {
+    return json({ ok: false, error: 'chain_read' }, 503);
   }
   const orderHash = hashOrderComponents(components, chainId);
 

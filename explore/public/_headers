@@ -15,6 +15,18 @@
 /favicon.svg
   Cache-Control: public, max-age=86400
 
+/atelier
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/atelier/*
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/redeem
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+/redeem.html
+  X-Robots-Tag: noindex, nofollow, noarchive
+
 /looking
   X-Robots-Tag: noindex, nofollow, noarchive
 
@@ -26,3 +38,39 @@
 
 /room/*
   X-Robots-Tag: noindex, nofollow, noarchive
+
+/field
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: private, no-store
+
+/field.html
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: private, no-store
+
+/field-3c09b1d6
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: private, no-store
+
+/field-3c09b1d6.html
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: private, no-store
+
+/afterglow/afterglow-*.jpg
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+# Hang stills. The ?v= on the URL is the cache key.
+/hang/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+# Ladies stills. URLs carry ?v=
+/ladies/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+  X-Robots-Tag: noindex
+
+# Work share cards.
+/*/share.jpg
+  ! Cache-Control
+  Cache-Control: public, max-age=86400

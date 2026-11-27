@@ -83,7 +83,6 @@ export function ReviewHang() {
         mediaUrl: url,
         motionUrl: video || gif ? url : undefined,
         mediaType: video ? 'video' : 'image',
-        nativeFps: video || gif ? 24 : undefined,
         sort: works.length + i,
         blurb: 'Studio review — not released.',
       });

@@ -63,4 +63,12 @@ export const ON_CHAIN_COLLECTIONS: CollectionRegistryEntry[] = [
     chain: 'ethereum',
     scanMaxId: 50,
   },
+  {
+    seriesId: 'side-notes',
+    label: 'Side Notes by Nikxname',
+    address: '0x42db40afb8ec151a053d304a433b0da99d932786',
+    standard: 'erc1155',
+    chain: 'ethereum',
+    scanMaxId: 20,
+  },
 ];

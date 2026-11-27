@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Head from 'next/head';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -8,26 +8,32 @@ import {
   getAllWorks,
   getBlossomCanvasWork,
   getWorksBySeries,
-  rasterMarketUrl,
   type ExploreWork,
   type SeriesId,
 } from '../config/catalog';
 import { getAfbSpecialEditions } from '../lib/chainWorks';
 import { VoidCollection } from '../components/VoidCollection';
+import { CollectionHang, isCollectionHang } from '../components/CollectionHang';
 import { OnesCollection } from '../components/OnesCollection';
 import { getFeatureCacheItems, optimizeAssetUrl, resolveFeatureMedia } from '../lib/previews';
 import { WorkStage } from '../components/WorkStage';
 import { WorkCard } from '../components/WorkCard';
-import { AfbCanvas } from '../components/AfbCanvas';
+import { AfbCanvas, AfbFragments } from '../components/AfbCanvas';
 import { AfbPuzzlingEye, AfbWillIt } from '../components/AfbPrelude';
+import { useAfterglowUnlocked, useReleaseTick } from '../lib/afterglowLock';
+import { withAfterglowForce } from '../lib/afterglowGate';
+import { isWorkReleased } from '../lib/release';
 import { collectionHref } from '../lib/sites';
+import { exploreHomeGraph } from '../lib/discover';
 
 import { SeriesCopy } from '../components/SeriesCopy';
 import { AfbEmbers } from '../components/AfbEmbers';
 import { ShareDownloads } from '../components/ShareDownloads';
 import { getEmbersWorks } from '../lib/embersWorks';
 import { allShareAssets } from '../lib/shareAssets';
-import { LivePill } from '../components/LivePill';
+import { CollectorFold } from '../components/CollectorFold';
+import { ThemeGlyph } from '../components/Marks';
+import { SideNotesNiche } from '../components/SideNotesNiche';
 
 /** Collection bar only (no Market) */
 const COLLECTION_NAV: { id: SeriesId; label: string }[] = SERIES.filter(
@@ -38,10 +44,45 @@ const COLLECTION_NAV: { id: SeriesId; label: string }[] = SERIES.filter(
 }));
 
 const FEATURE_ROTATE_MS = 8_000;
+const BANNER_FRAGMENT_KEY = 'ex-banner-fragment';
+const BANNER_DOTS = 5;
 
 function isBannerExcluded(work: { id?: string; title?: string }) {
   const title = (work.title || '').trim().toLowerCase();
   return title === 'full bouquet' || work.id === 'for-you-13';
+}
+
+function isBannerFragment(work: { id?: string; kind?: string }) {
+  return work.kind === 'fragment' || /^fragment-\d+$/.test(work.id || '');
+}
+
+/** Banner only. Cards, spine and work.title keep the full name. */
+function bannerTitle(work: ExploreWork) {
+  if (work.seriesId !== 'life-impressions') return work.title;
+  const num = work.title.match(/(\d+)\s*$/);
+  if (!num) return work.title;
+  return `No.${num[1].padStart(2, '0')}`;
+}
+
+/** One fragment for the whole visit. Other series stay in the rotation. */
+function capBannerFragments(list: ExploreWork[]): ExploreWork[] {
+  const fragments = list.filter(isBannerFragment);
+  if (fragments.length <= 1) return list;
+  let keep = fragments[0].id;
+  if (typeof window !== 'undefined') {
+    try {
+      const ids = fragments.map((work) => work.id);
+      const saved = sessionStorage.getItem(BANNER_FRAGMENT_KEY);
+      if (saved && ids.includes(saved)) keep = saved;
+      else {
+        keep = ids[Math.floor(Math.random() * ids.length)];
+        sessionStorage.setItem(BANNER_FRAGMENT_KEY, keep);
+      }
+    } catch {
+      /* the first fragment stays */
+    }
+  }
+  return list.filter((work) => !isBannerFragment(work) || work.id === keep);
 }
 
 type GridDensity = 's' | 'm' | 'l';
@@ -58,6 +99,13 @@ const DENSITY: Record<GridDensity, { label: string; min: string; icon: number }>
   l: { label: 'Large', min: '200px', icon: 16 },
 };
 
+function centerPipeTab(inner: HTMLElement, tab: HTMLElement) {
+  if (!window.matchMedia('(max-width: 820px)').matches) return;
+  const tabBox = tab.getBoundingClientRect();
+  const innerBox = inner.getBoundingClientRect();
+  inner.scrollLeft += tabBox.left - innerBox.left - (inner.clientWidth - tabBox.width) / 2;
+}
+
 export default function ExploreHome() {
   const [dark, setDark] = useState(true);
   const [filter, setFilter] = useState<SeriesId>('a-familiar-burn');
@@ -66,15 +114,23 @@ export default function ExploreHome() {
   const [density, setDensity] = useState<GridDensity>('m');
 
   const [feature, setFeature] = useState<ExploreWork | null>(null);
+  const [featAr, setFeatAr] = useState(1.5);
+  const dotStep = useRef(0);
+  const pipeInnerRef = useRef<HTMLDivElement>(null);
+  const pipeBandRef = useRef<HTMLElement>(null);
+  const featureHangRef = useRef<HTMLDivElement>(null);
+  const [bannerDot, setBannerDot] = useState(0);
   /** Pause banner rotation while Theatre is open or the lead frame is off-screen */
   const [bannerAway, setBannerAway] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const afterglowOpen = useAfterglowUnlocked();
+  const releaseTick = useReleaseTick();
 
   useEffect(() => {
     setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [releaseTick, afterglowOpen]);
 
   useEffect(() => {
     try {
@@ -90,7 +146,7 @@ export default function ExploreHome() {
 
   const archiveWorks = useMemo(
     () => getAllWorks(now).filter((w) => w.kind !== 'market' && w.seriesId !== 'market'),
-    [now],
+    [now, afterglowOpen, releaseTick],
   );
 
   /**
@@ -107,9 +163,9 @@ export default function ExploreHome() {
           if (!w) return false;
           return !isBannerExcluded(w);
         });
-      if (mapped.length >= 2) return mapped;
+      if (mapped.length >= 2) return capBannerFragments(mapped);
     }
-    return archiveWorks.filter((w) => !isBannerExcluded(w));
+    return capBannerFragments(archiveWorks.filter((w) => !isBannerExcluded(w)));
   }, [archiveWorks]);
 
   // Lead with a random work once pool is ready
@@ -163,6 +219,12 @@ export default function ExploreHome() {
   }, [rotatePool, bannerAway, selected, feature?.id]);
 
   useEffect(() => {
+    if (!feature) return;
+    setBannerDot(dotStep.current % BANNER_DOTS);
+    dotStep.current += 1;
+  }, [feature?.id]);
+
+  useEffect(() => {
     const el = document.getElementById('top');
     if (!el) return;
     const io = new IntersectionObserver(
@@ -182,16 +244,24 @@ export default function ExploreHome() {
     }
   };
 
-  const works = useMemo(() => getWorksBySeries(filter, now), [filter, now]);
+  const works = useMemo(() => getWorksBySeries(filter, now), [filter, now, afterglowOpen, releaseTick]);
+  const sidePair = useMemo(() => {
+    if (filter !== 'side-notes') return null;
+    const list = withAfterglowForce(true, () => getWorksBySeries('side-notes', now));
+    const burnout = list.find((work) => work.tokenId === 1);
+    const afterglow = list.find((work) => work.tokenId === 2);
+    if (!burnout || !afterglow) return null;
+    return { burnout, afterglow };
+  }, [filter, now, afterglowOpen, releaseTick]);
   const afbEditions = useMemo(
-    () => (filter === 'a-familiar-burn' ? getAfbSpecialEditions() : []),
-    [filter],
+    () => (filter === 'a-familiar-burn' ? getAfbSpecialEditions(now) : []),
+    [filter, now, afterglowOpen, releaseTick],
   );
   const embers = useMemo(
-    () => (filter === 'a-familiar-burn' ? getEmbersWorks() : []),
-    [filter],
+    () => (filter === 'a-familiar-burn' ? getEmbersWorks(now) : []),
+    [filter, now, afterglowOpen, releaseTick],
   );
-  const shareAssets = useMemo(() => allShareAssets(), []);
+  const shareAssets = useMemo(() => allShareAssets(), [afterglowOpen, releaseTick]);
 
   const activeSeries = SERIES.find((s) => s.id === filter);
 
@@ -204,7 +274,8 @@ export default function ExploreHome() {
     const list = getWorksBySeries(work.seriesId, now);
     if (work.seriesId === 'a-familiar-burn') {
       const canvas = getBlossomCanvasWork('still');
-      return [canvas, ...list, ...getEmbersWorks(), ...getAfbSpecialEditions()];
+      const head = isWorkReleased(canvas.id, now) ? [canvas] : [];
+      return [...head, ...list, ...getEmbersWorks(now), ...getAfbSpecialEditions(now)];
     }
     return list.length ? list : [work];
   };
@@ -213,11 +284,10 @@ export default function ExploreHome() {
     openTheatre(work, theatreListFor(work));
   };
 
-  const openArchiveTheatre = () => {
-    const seed = feature ?? archiveWorks[0];
-    if (!seed) return;
-    const list = getWorksBySeries(seed.seriesId, now);
-    openTheatre(seed, list.length ? list : [seed]);
+  const openSideNote = (work: ExploreWork) => {
+    const list = withAfterglowForce(true, () => getWorksBySeries('side-notes', now));
+    openWorkInTheatre(work);
+    if (list.length) setTheatreWorks(list);
   };
 
   const openRandomInTheatre = () => {
@@ -235,28 +305,147 @@ export default function ExploreHome() {
   };
 
   const selectCollection = (id: SeriesId) => {
+    const band = pipeBandRef.current;
+    const intro = document.querySelector<HTMLElement>('.ex-below-fold > .ex-series-intro');
+    if (band && intro) {
+      const navH = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--nav-h')) || 0;
+      const natural = intro.getBoundingClientRect().top + window.scrollY - band.offsetHeight - navH;
+      if (window.scrollY > natural + 1) {
+        const top = natural;
+        requestAnimationFrame(() => window.scrollTo({ top }));
+      }
+    }
     setFilter(id);
+    const next = id === 'a-familiar-burn'
+      ? window.location.pathname
+      : `${window.location.pathname}?collection=${id}`;
+    const here = `${window.location.pathname}${window.location.search}`;
+    if (here !== next) history.pushState({ collection: id }, '', next);
   };
+
+  useEffect(() => {
+    const fromUrl = () => {
+      const param = new URLSearchParams(window.location.search).get('collection');
+      if (param && SERIES.some((series) => series.id === param)) setFilter(param as SeriesId);
+      else setFilter('a-familiar-burn');
+    };
+    fromUrl();
+    window.addEventListener('popstate', fromUrl);
+    return () => window.removeEventListener('popstate', fromUrl);
+  }, []);
+
+  useEffect(() => {
+    const el = pipeInnerRef.current;
+    if (!el) return;
+    const syncFade = () => {
+      const max = el.scrollWidth - el.clientWidth;
+      el.classList.toggle('is-overflowing', max > 2);
+      el.classList.toggle('is-scrolled', el.scrollLeft > 2);
+      el.classList.toggle('is-at-end', max <= 2 || el.scrollLeft >= max - 2);
+    };
+    const frame = window.requestAnimationFrame(() => {
+      const active = el.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (active) centerPipeTab(el, active);
+      syncFade();
+    });
+    el.addEventListener('scroll', syncFade, { passive: true });
+    window.addEventListener('resize', syncFade);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      el.removeEventListener('scroll', syncFade);
+      window.removeEventListener('resize', syncFade);
+    };
+  }, [filter]);
+
+  useEffect(() => {
+    const band = pipeBandRef.current;
+    if (!band) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const stickTop = parseFloat(getComputedStyle(band).top) || 0;
+      const stuck = window.scrollY > 0 && band.getBoundingClientRect().top <= stickTop + 0.5;
+      band.classList.toggle('is-stuck', stuck);
+    };
+    const onScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, []);
 
   const featureSeriesLabel =
     COLLECTION_NAV.find((c) => c.id === feature?.seriesId)?.label ??
     activeSeries?.label ??
     '';
-  const spineChars = Math.max(
-    4,
-    featureSeriesLabel.replace(/[^A-Za-z0-9]/g, '').length,
-  );
+  const spineLabel = featureSeriesLabel.toUpperCase();
+  const spineChars = Math.max(4, spineLabel.length);
   const featureSpineTight = spineChars >= 12;
+
+  useLayoutEffect(() => {
+    const hang = featureHangRef.current;
+    if (!hang) return;
+    const px = (n: number) => `${Math.round(n * 10) / 10}px`;
+    const measure = () => {
+      const stage = hang.querySelector<HTMLElement>('.ex-feature-stage');
+      if (!stage) return;
+      const hangBox = hang.getBoundingClientRect();
+      const stageBox = stage.getBoundingClientRect();
+      const next: Record<string, string> = {
+        '--spine-max': px(stageBox.height),
+        '--spine-inset-top': px(Math.max(0, stageBox.top - hangBox.top)),
+      };
+      for (const [key, value] of Object.entries(next)) {
+        if (hang.style.getPropertyValue(key) !== value) hang.style.setProperty(key, value);
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(hang);
+    for (const sel of ['.ex-feature-stage', '.ex-feature-frame']) {
+      const el = hang.querySelector(sel);
+      if (el) ro.observe(el);
+    }
+    return () => ro.disconnect();
+  });
 
   return (
     <>
       <Head>
-        <title>Explore · Nikxname - Art Theatre</title>
+        <title>Nikxname · Digital paintings</title>
+        <meta
+          name="description"
+          content="Nikxname paints on-chain.. A Familiar Burn, The Void, Life Impressions, For Her.., For You.. and the 1 of 1."
+          key="description"
+        />
+        <meta name="robots" content="index,follow" />
+        <link rel="canonical" href="https://explore.nikxart.xyz/" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(exploreHomeGraph()).replace(/</g, '\\u003c') }}
+        />
       </Head>
 
       <div className="glow glow-r" />
       <div className="glow glow-b" />
 
+      <h1
+        style={{
+          position: 'absolute',
+          width: '1px',
+          height: '1px',
+          overflow: 'hidden',
+          clip: 'rect(0 0 0 0)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        Nikxname · Digital paintings
+      </h1>
       <motion.div
         className={`ex${dark ? '' : ' theme-light'}`}
         initial={{ opacity: 0 }}
@@ -264,7 +453,7 @@ export default function ExploreHome() {
         transition={{ duration: 0.9 }}
         style={
           {
-            ['--ex-grid-min' as string]: DENSITY[density].min,
+            ['--ex-grid-min' as string]: DENSITY[filter === 'side-notes' ? 'm' : density].min,
             ['--spine-chars' as string]: String(spineChars),
           } as CSSProperties
         }
@@ -275,21 +464,12 @@ export default function ExploreHome() {
               Nikxname
             </a>
             <nav className="ex-nav-links" aria-label="Primary">
+              <a className="ex-nav-link is-active" href="/" aria-current="page">
+                Explore
+              </a>
               <a className="ex-nav-link ex-nav-who" href="/who">
                 Who?
               </a>
-              <button type="button" className="ex-nav-link ex-nav-action" onClick={openArchiveTheatre}>
-                Theatre
-              </button>
-              <button
-                type="button"
-                className="ex-nav-link ex-nav-collections"
-                onClick={() =>
-                  document.getElementById('collections')?.scrollIntoView({ behavior: 'smooth' })
-                }
-              >
-                Collections
-              </button>
               <a className="ex-nav-link" href="/marche">
                 Marché
               </a>
@@ -302,28 +482,8 @@ export default function ExploreHome() {
               onClick={() => setDark((v) => !v)}
               aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {dark ? (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.5" />
-                  <path
-                    d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              ) : (
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path
-                    d="M21 14.5A8.5 8.5 0 1110.5 3a7 7 0 0010.5 11.5z"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              )}
+              <ThemeGlyph dark={dark} />
             </button>
-            <LivePill />
             <a className="ex-nav-garden" href="/garden">
               Garden
             </a>
@@ -332,8 +492,14 @@ export default function ExploreHome() {
 
         {/* Above the fold: slightly lighter wall + main frame */}
         <div className="ex-above-fold">
-          <section className="ex-feature" id="top" aria-label="Featured artwork">
+          <section
+            className="ex-feature"
+            id="top"
+            aria-label="Featured artwork"
+            data-banner-fragments={rotatePool.filter(isBannerFragment).length}
+          >
             <div
+              ref={featureHangRef}
               className="ex-feature-hang"
               style={{ ['--spine-chars' as string]: String(spineChars) } as CSSProperties}
             >
@@ -347,31 +513,63 @@ export default function ExploreHome() {
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.45 }}
                   >
-                    {featureSeriesLabel.toUpperCase()}
+                    {spineLabel}
                   </motion.h1>
                 )}
               </AnimatePresence>
-              <div className="ex-feature-stage">
-                <button
-                  type="button"
-                  className="ex-feature-frame"
-                  onClick={() => {
-                    if (!feature) return;
-                    openWorkInTheatre(feature);
-                  }}
-                  disabled={!feature}
-                  aria-label={feature ? `Open ${feature.title} in Theatre` : 'Loading artwork'}
-                >
-                  {feature ? (
-                    <FeatureFrameMedia work={feature} />
-                  ) : (
-                    <div className="ex-feature-placeholder">
-                      <span className="ex-theatre-loading-dot" />
-                    </div>
-                  )}
-                  {feature && <PixelCascadeSweep key={`sweep-${feature.id}`} />}
-                </button>
+              <div className="ex-feature-column">
+                <div className="ex-feature-stage">
+                  <button
+                    type="button"
+                    className="ex-feature-frame"
+                    style={{ ['--feat-ar' as string]: String(featAr) } as CSSProperties}
+                    onClick={() => {
+                      if (!feature) return;
+                      openWorkInTheatre(feature);
+                    }}
+                    disabled={!feature}
+                    aria-label={feature ? `Open ${feature.title} in Theatre` : 'Loading artwork'}
+                  >
+                    <span className="ex-feature-mat">
+                      {feature ? (
+                        <FeatureFrameMedia
+                          work={feature}
+                          onRatio={(w, h) => {
+                            if (w > 0 && h > 0) setFeatAr(w / h);
+                          }}
+                        />
+                      ) : (
+                        <div className="ex-feature-placeholder">
+                          <span className="ex-theatre-loading-dot" />
+                        </div>
+                      )}
+                    </span>
+                    {feature && <PixelCascadeSweep key={`sweep-${feature.id}`} />}
+                  </button>
+                </div>
+                <div className="ex-feature-dots" aria-hidden="true">
+                  {Array.from({ length: BANNER_DOTS }, (_, i) => (
+                    <i key={i} className={i === bannerDot ? 'is-on' : ''} />
+                  ))}
+                </div>
               </div>
+              {feature ? (
+                <aside className="ex-feature-plaque">
+                  <p className="ex-feature-kicker">{featureSeriesLabel}</p>
+                  <p className="ex-feature-name">{bannerTitle(feature)}</p>
+                  <button
+                    type="button"
+                    className="ex-feature-open"
+                    onClick={() => openWorkInTheatre(feature)}
+                  >
+                    Open in Theatre
+                  </button>
+                  <a className="ex-feature-enter" href={collectionHref(feature.seriesId)}>
+                    <span className="ex-feature-enter-desk">Explore</span>
+                    <span className="ex-feature-enter-phone">Explore ›</span>
+                  </a>
+                </aside>
+              ) : null}
             </div>
           </section>
         </div>
@@ -379,15 +577,10 @@ export default function ExploreHome() {
         {/* Below the fold: darker band (collections, grid, world) */}
         <div className="ex-below-fold">
         {/* Pipe collection band under art */}
-        <nav className="ex-pipe-band" id="collections" aria-label="Collections">
-          <div className="ex-pipe-inner" role="tablist">
-            {COLLECTION_NAV.map((item, i) => (
+        <nav className="ex-pipe-band" id="collections" aria-label="Collections" ref={pipeBandRef}>
+          <div className="ex-pipe-inner" role="tablist" ref={pipeInnerRef}>
+            {COLLECTION_NAV.map((item) => (
               <span key={item.id} className="ex-pipe-item">
-                {i > 0 && (
-                  <span className="ex-pipe-sep" aria-hidden>
-                    |
-                  </span>
-                )}
                 <a
                   href={collectionHref(item.id)}
                   role="tab"
@@ -396,6 +589,8 @@ export default function ExploreHome() {
                   onClick={(e) => {
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                     e.preventDefault();
+                    const inner = pipeInnerRef.current;
+                    if (inner) centerPipeTab(inner, e.currentTarget);
                     selectCollection(item.id);
                   }}
                 >
@@ -405,7 +600,7 @@ export default function ExploreHome() {
             ))}
           </div>
           <div className="ex-pipe-tools">
-            {filter !== 'a-familiar-burn' && filter !== 'the-void' && filter !== 'one-of-ones' && (
+            {filter !== 'a-familiar-burn' && filter !== 'the-void' && filter !== 'one-of-ones' && filter !== 'side-notes' && !isCollectionHang(filter) && (
               <div className="ex-density" role="group" aria-label="Catalogue size">
                 <span className="ex-density-label">Size</span>
                 {(Object.keys(DENSITY) as GridDensity[]).map((d) => (
@@ -446,10 +641,29 @@ export default function ExploreHome() {
                 activeSeries.label
               )}
             </h2>
-            <SeriesCopy text={activeSeries.lead} className="ex-series-desc" />
+            {activeSeries.lead.trim() ? (
+              <SeriesCopy
+                text={activeSeries.lead}
+                full={
+                  activeSeries.id === 'the-void' ||
+                  activeSeries.id === 'life-impressions' ||
+                  activeSeries.id === 'for-her'
+                    ? activeSeries.description
+                    : undefined
+                }
+                className="ex-series-desc"
+              />
+            ) : null}
           </div>
         )}
 
+        {filter === 'side-notes' && sidePair ? (
+          <SideNotesNiche
+            burnout={sidePair.burnout}
+            afterglow={sidePair.afterglow}
+            onOpen={openSideNote}
+          />
+        ) : (
         <div className={`ex-grid-wrap${filter === 'a-familiar-burn' ? ' ex-grid-wrap--afb' : ''}`}>
           {filter === 'a-familiar-burn' && afbEditions[0] ? (
             <AfbPuzzlingEye
@@ -458,7 +672,6 @@ export default function ExploreHome() {
               onOpen={openWorkInTheatre}
             />
           ) : null}
-          {filter === 'a-familiar-burn' ? <hr className="ex-afb-break" /> : null}
           {filter === 'a-familiar-burn' && (
             <AfbCanvas
               onOpen={(mode) => {
@@ -467,10 +680,17 @@ export default function ExploreHome() {
               }}
             />
           )}
-          {works.length === 0 ? (
+          {works.length === 0 && filter !== 'a-familiar-burn' ? (
             <p className="ex-empty">Works for this collection will appear once synced.</p>
           ) : filter === 'the-void' ? (
             <VoidCollection
+              works={works}
+              activeId={feature?.id}
+              onSelect={openWorkInTheatre}
+            />
+          ) : isCollectionHang(filter) ? (
+            <CollectionHang
+              seriesId={filter}
               works={works}
               activeId={feature?.id}
               onSelect={openWorkInTheatre}
@@ -481,26 +701,43 @@ export default function ExploreHome() {
               activeId={feature?.id}
               onSelect={openWorkInTheatre}
             />
-          ) : (
-            <div className={`ex-grid${filter === 'a-familiar-burn' ? ' ex-grid--afb' : ''}`}>
+          ) : filter === 'a-familiar-burn' ? null : (
+            <div className="ex-grid">
               {works.map((work, i) => (
                 <WorkCard
                   key={work.id}
                   work={work}
                   index={i}
                   isActive={feature?.id === work.id}
-                  compact={filter === 'a-familiar-burn'}
                   onSelect={openWorkInTheatre}
                 />
               ))}
             </div>
           )}
-          {filter === 'a-familiar-burn' ? <hr className="ex-afb-break" /> : null}
+          {filter === 'a-familiar-burn' ? (
+            <AfbFragments>
+              {works.length === 0 ? (
+                <p className="ex-empty">Works for this collection will appear once synced.</p>
+              ) : (
+                <div className="ex-grid ex-grid--afb">
+                  {works.map((work, i) => (
+                    <WorkCard
+                      key={work.id}
+                      work={work}
+                      index={i}
+                      isActive={feature?.id === work.id}
+                      compact
+                      onSelect={openWorkInTheatre}
+                    />
+                  ))}
+                </div>
+              )}
+            </AfbFragments>
+          ) : null}
           {filter === 'a-familiar-burn' ? <AfbWillIt /> : null}
 
           {filter === 'a-familiar-burn' && embers.length ? (
             <>
-              <hr className="ex-afb-break" />
               <AfbEmbers
                 works={embers}
                 activeId={feature?.id}
@@ -509,6 +746,7 @@ export default function ExploreHome() {
             </>
           ) : null}
         </div>
+        )}
 
         <ShareDownloads
           assets={shareAssets}
@@ -522,23 +760,23 @@ export default function ExploreHome() {
             <footer>- {ARTIST.name}</footer>
           </blockquote>
           <p className="ex-ethos-note">
-            Explore slowly. Open a work into the Theatre. Let the brushstroke finish speaking.
+            Explore slowly.. let the brushstroke finish speaking.
           </p>
         </section>
 
         <footer className="ex-footer">
-          <span className="ex-footer-copy">© {new Date().getFullYear()} Nikxname · Art Theatre</span>
+          <span className="ex-footer-copy">© 2026 Nikxname · Explore</span>
           <div className="ex-footer-links">
-            <LivePill />
-            <a className="ex-footer-who" href="/who">
-              Who?
+            <a href="/marche">Marché</a>
+            <a
+              href={X_PROFILE}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="@nikxname on X, opens in a new tab"
+            >
+              X
             </a>
-            <a href={rasterMarketUrl()} target="_blank" rel="noopener noreferrer">
-              Secondary Market
-            </a>
-            <a href={X_PROFILE} target="_blank" rel="noopener noreferrer">
-              X · {ARTIST.handle}
-            </a>
+            <CollectorFold />
           </div>
         </footer>
         </div>
@@ -574,7 +812,13 @@ function preloadImage(url: string): Promise<boolean> {
  * Soft progressive load for the landing frame:
  * paint LQIP first, then crossfade HD (Cloudflare resize on assets.nikxart.xyz).
  */
-function FeatureFrameMedia({ work }: { work: ExploreWork }) {
+function FeatureFrameMedia({
+  work,
+  onRatio,
+}: {
+  work: ExploreWork;
+  onRatio: (width: number, height: number) => void;
+}) {
   const pair = useMemo(() => resolveFeatureMedia(work), [work]);
   const [vp, setVp] = useState(1200);
   useEffect(() => {
@@ -618,7 +862,11 @@ function FeatureFrameMedia({ work }: { work: ExploreWork }) {
       alt={work.title}
       decoding="async"
       fetchPriority="high"
-      sizes="(max-width: 720px) 92vw, min(1100px, 88vw)"
+      sizes="(max-width: 820px) 92vw, min(1100px, 70vw)"
+      onLoad={(event) => {
+        const img = event.currentTarget;
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) onRatio(img.naturalWidth, img.naturalHeight);
+      }}
     />
   );
 }

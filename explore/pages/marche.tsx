@@ -5,6 +5,7 @@ import {
   getFragmentWorks,
   getSeriesById,
   getWorksBySeries,
+  rasterMarketUrl,
   type ExploreWork,
   type SeriesId,
 } from '../config/catalog';
@@ -14,19 +15,31 @@ import { getEmbersWorks, matchEmberWork } from '../lib/embersWorks';
 import { fetchTokenOwner, type OwnerResult } from '../lib/owner';
 import { getWillItWorks, matchWillItWork } from '../lib/willItWorks';
 import { catalogueThumbUrl, observeStillUrl } from '../lib/mediaUrl';
-import { BLOCK_SHARE, BLOCK_WORK_TITLE } from '../config/on-the-block';
-import { LivePill } from '../components/LivePill';
+import { useAfterglowUnlocked, useReleaseTick } from '../lib/afterglowLock';
+import { ARTIST_MINT_WALLET } from '../lib/collectors';
+import { CollectorFold } from '../components/CollectorFold';
+import { balanceOf1155, getCounter, getOrderStatus, ownerOf721 } from '../lib/seaport/client';
+import { parseComponents } from '../lib/seaport/codec';
+import { SEAPORT_1_6 } from '../lib/seaport/constants';
+import { AcquisitionThanks } from '../components/AcquisitionThanks';
+import { assertListing, listingPriceWei } from '../lib/seaport/validate';
+import { ensureChain, fulfillCalldata, sendTx } from '../lib/seaport/wallet';
+import { OutArrow, ThemeGlyph } from '../components/Marks';
 
 type MarcheListing = {
   id: string;
   seriesId: string;
   seriesLabel: string;
   tokenId: string;
+  contract?: string;
+  chain?: 'ethereum' | 'base';
   title: string;
   price?: string;
   href: string;
-  source: 'opensea' | 'raster';
+  source: 'opensea' | 'raster' | 'explore';
   image?: string;
+  orderHash?: string;
+  buyOpen?: boolean;
 };
 
 type Density = 's' | 'm';
@@ -241,6 +254,10 @@ function MarcheStageSide({
   const [chainOpen, setChainOpen] = useState(false);
   const [owner, setOwner] = useState<OwnerResult | null>(null);
   const [ownerLoading, setOwnerLoading] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const [payReady, setPayReady] = useState(false);
+  const [buyNote, setBuyNote] = useState('');
+  const [acquired, setAcquired] = useState<{ title: string; id: string; wallet: string } | null>(null);
 
   const loadOwner = useCallback(async () => {
     if (!contract || work?.tokenId == null) {
@@ -267,7 +284,81 @@ function MarcheStageSide({
     setDescOpen(false);
     setChainOpen(false);
     setOwner(null);
+    setBuying(false);
+    setPayReady(false);
+    setBuyNote('');
   }, [listed?.id, work?.id]);
+
+  const buyStudio = async () => {
+    if (!listed || listed.source !== 'explore' || !listed.buyOpen) return;
+    const eth = (window as unknown as {
+      ethereum?: { request: (args: { method: string; params?: unknown[] }) => Promise<unknown> };
+    }).ethereum;
+    if (!eth) {
+      setBuyNote('Open this page in a wallet browser.');
+      return;
+    }
+    setBuying(true);
+    setBuyNote('Checking the listing…');
+    try {
+      const accs = (await eth.request({ method: 'eth_requestAccounts' })) as string[];
+      const buyer = accs?.[0];
+      if (!buyer) throw new Error('Connect a wallet to acquire this piece.');
+      const chain = listed.chain === 'base' ? 'base' : 'ethereum';
+      await ensureChain(eth, chain === 'base' ? 8453 : 1);
+      const detail = (await fetch(`/api/market/orders?work=${encodeURIComponent(listed.id)}`).then((r) =>
+        r.json(),
+      )) as { listing?: { parameters?: unknown; signature?: `0x${string}`; orderHash?: `0x${string}` } };
+      const row = detail.listing;
+      if (!row?.parameters || !row.signature) throw new Error('This studio listing is closed.');
+      const components = parseComponents(row.parameters);
+      if (assertListing(components, chain)) throw new Error('This studio listing is closed.');
+      const hash = (row.orderHash || listed.orderHash) as `0x${string}`;
+      const status = await getOrderStatus(chain, hash);
+      const counter = await getCounter(chain, components.offerer);
+      if (status.isCancelled || status.totalFilled > 0n || counter !== components.counter) {
+        throw new Error('This studio listing is closed.');
+      }
+      const now = Math.floor(Date.now() / 1000);
+      if (Number(components.startTime) > now) throw new Error('This release has not opened yet.');
+      if (Number(components.endTime) < now) throw new Error('This listing has ended.');
+      const contract = (listed.contract || components.offer[0]?.token) as `0x${string}`;
+      const col = NIKX_CONTRACTS.find((c) => c.address.toLowerCase() === contract.toLowerCase());
+      const qty = components.offer[0]?.startAmount ?? 1n;
+      if (col?.standard === 'erc1155') {
+        const bal = await balanceOf1155(chain, contract, ARTIST_MINT_WALLET, BigInt(listed.tokenId));
+        if (bal < qty) throw new Error('The studio does not hold this piece.');
+      } else {
+        const holder = await ownerOf721(chain, contract, BigInt(listed.tokenId));
+        if (holder.toLowerCase() !== ARTIST_MINT_WALLET) throw new Error('The studio does not hold this piece.');
+      }
+      setBuyNote(`Confirm in your wallet. You pay ${listed.price || 'the listed price'} for this one piece. The ETH goes to the studio wallet.`);
+      const txHash = await sendTx(
+        eth,
+        buyer as `0x${string}`,
+        SEAPORT_1_6,
+        fulfillCalldata(components, row.signature),
+        listingPriceWei(components),
+      );
+      await fetch('/api/market/fulfill-ack', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderHash: hash, txHash }),
+      });
+      setAcquired({
+        title: work?.title || listed.title,
+        id: listed.id,
+        wallet: buyer.toLowerCase(),
+      });
+      setBuyNote('');
+      onRefresh();
+    } catch (err) {
+      const raw = err instanceof Error ? err.message : '';
+      setBuyNote(/reject|denied|cancel/i.test(raw) ? 'The purchase was not sent.' : raw || 'The purchase could not be sent.');
+    } finally {
+      setBuying(false);
+    }
+  };
 
   const kind = editionLine(work);
   const explorer =
@@ -279,6 +370,10 @@ function MarcheStageSide({
 
   return (
     <aside className="ex-marche-stage-side">
+      {acquired ? (
+        <AcquisitionThanks title={acquired.title} homeId={acquired.id} wallet={acquired.wallet} />
+      ) : (
+      <>
       <p className="ex-atelier-kicker">{seriesLabel}</p>
       <h2>{work?.title || listed?.title}</h2>
       {work?.subtitle ? <p className="ex-marche-sub">{work.subtitle}</p> : null}
@@ -350,25 +445,76 @@ function MarcheStageSide({
         <div className="ex-theatre-resource-links">
           {href ? (
             <a href={href} target="_blank" rel="noopener noreferrer">
-              View on OpenSea ↗
+              OpenSea Link
             </a>
           ) : null}
           {work?.manifoldUrl ? (
             <a href={work.manifoldUrl} target="_blank" rel="noopener noreferrer">
-              View on Manifold ↗
+              View on Manifold <OutArrow />
             </a>
           ) : null}
         </div>
       </div>
 
-      {href ? (
-        <a className="ex-garden-enter" href={href} target="_blank" rel="noopener noreferrer">
-          {intent === 'offer' ? 'Make an offer' : 'Acquire'}
-        </a>
+      {listed?.source === 'explore' ? (
+        <>
+          {listed.buyOpen && payReady ? (
+            <div className="ex-exchange-receipt">
+              <p>
+                Pay {listed.price || 'the listed price'} on the Marché for {work?.title || listed.title}. Token{' '}
+                {listed.tokenId} on {listed.chain === 'base' ? 'Base' : 'Ethereum'}.
+              </p>
+              <p>
+                The ETH is paid to the studio wallet {ARTIST_MINT_WALLET}. This payment does not approve a contract
+                and does not move any other work.
+              </p>
+              <button
+                type="button"
+                className="ex-garden-enter"
+                disabled={buying}
+                onClick={() => void buyStudio()}
+              >
+                {buying ? 'Confirm in your wallet…' : 'Pay on the Marché'}
+              </button>
+              <button type="button" className="ex-atelier-btn" disabled={buying} onClick={() => setPayReady(false)}>
+                Back
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="ex-garden-enter"
+              disabled={!listed.buyOpen}
+              onClick={() => setPayReady(true)}
+            >
+              Acquire
+            </button>
+          )}
+          {!listed.buyOpen ? (
+            <p className="ex-atelier-note">Turn on Public Buy in the Atelier desk to open payment for this price.</p>
+          ) : null}
+          {buyNote ? <p className="ex-atelier-note">{buyNote}</p> : null}
+        </>
+      ) : href ? (
+        <>
+          <a
+            className="ex-garden-enter"
+            href={listed?.source === 'raster' ? rasterMarketUrl(listed.seriesId) : href}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {listed?.source === 'raster' ? 'Raster Link' : 'OpenSea Link'}
+          </a>
+          <p className="ex-atelier-note">
+            This ask was not signed on the Marché. Payment for it happens on that market.
+          </p>
+        </>
       ) : null}
       <button type="button" className="ex-atelier-btn" onClick={onRefresh} disabled={busy}>
         {busy ? 'Refreshing…' : 'Refresh'}
       </button>
+      </>
+      )}
     </aside>
   );
 }
@@ -427,6 +573,8 @@ function MarcheCard({
 
 export default function MarchePage() {
   const [dark, setDark] = useState(true);
+  const afterglowOpen = useAfterglowUnlocked();
+  const releaseTick = useReleaseTick();
   const [listed, setListed] = useState<MarcheListing[]>([]);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [filter, setFilter] = useState<SeriesId | 'all'>('all');
@@ -437,8 +585,14 @@ export default function MarchePage() {
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [deskOpen, setDeskOpen] = useState(false);
+  const [deskText, setDeskText] = useState('');
+  const [deskBusy, setDeskBusy] = useState(false);
+  const [deskResponseId, setDeskResponseId] = useState<string | null>(null);
+  const [deskLines, setDeskLines] = useState<{ role: 'you' | 'desk'; text: string }[]>([]);
+  const deskField = useRef<HTMLInputElement>(null);
   const [sources, setSources] = useState({ opensea: false, raster: false });
-  const works = useMemo(() => catalogWorks(), []);
+  const works = useMemo(() => catalogWorks(), [afterglowOpen, releaseTick]);
   const index = useMemo(() => catalogIndex(works), [works]);
 
   const load = useCallback(async (fresh = false) => {
@@ -471,6 +625,56 @@ export default function MarchePage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (deskOpen) deskField.current?.focus();
+  }, [deskOpen]);
+
+  const askDesk = async () => {
+    const text = deskText.trim();
+    if (text.length < 2 || deskBusy) return;
+    setDeskText('');
+    setDeskLines((prev) => [...prev, { role: 'you' as const, text }].slice(-8));
+    setDeskBusy(true);
+    try {
+      let wallet: string | undefined;
+      const eth = (window as unknown as {
+        ethereum?: { request: (args: { method: string }) => Promise<unknown> };
+      }).ethereum;
+      if (eth?.request) {
+        try {
+          const accs = (await eth.request({ method: 'eth_accounts' })) as string[];
+          if (accs?.[0] && /^0x[a-fA-F0-9]{40}$/.test(accs[0])) wallet = accs[0];
+        } catch {
+          wallet = undefined;
+        }
+      }
+      const res = await fetch('/api/desk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, previousResponseId: deskResponseId, wallet }),
+      });
+      const data = (await res.json()) as { reply?: string; openId?: string; previousResponseId?: string };
+      setDeskResponseId(res.ok ? data.previousResponseId || null : null);
+      setDeskLines((prev) =>
+        [...prev, { role: 'desk' as const, text: data.reply || 'The desk is quiet just now.' }].slice(-8),
+      );
+      if (res.ok && data.openId) {
+        const work = works.find((item) => item.id === data.openId);
+        if (work) {
+          const row = floorListing(work, listed);
+          setPicked({ work, listed: row, intent: row ? 'buy' : 'offer' });
+        }
+      }
+    } catch {
+      setDeskResponseId(null);
+      setDeskLines((prev) =>
+        [...prev, { role: 'desk' as const, text: 'The desk is quiet just now.' }].slice(-8),
+      );
+    } finally {
+      setDeskBusy(false);
+    }
+  };
 
   const listedKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -597,7 +801,38 @@ export default function MarchePage() {
     >
       <Head>
         <title>Marché · Nikxname</title>
-        <meta name="robots" content="noindex" />
+        <meta
+          name="description"
+          content="Live Nikxname listings from the studio, OpenSea and Raster. Studio asks can be collected here."
+          key="description"
+        />
+        <meta property="og:type" content="website" key="og-type" />
+        <meta property="og:url" content="https://explore.nikxart.xyz/marche" key="og-url" />
+        <meta property="og:title" content="Marché · Nikxname" key="og-title" />
+        <meta
+          property="og:description"
+          content="Live Nikxname listings from the studio, OpenSea and Raster. Studio asks can be collected here."
+          key="og-desc"
+        />
+        <meta property="og:image" content="https://explore.nikxart.xyz/marche/share.jpg?v=wall" key="og-image" />
+        <meta property="og:image:width" content="2400" key="og-image-w" />
+        <meta property="og:image:height" content="1254" key="og-image-h" />
+        <meta property="og:image:type" content="image/jpeg" key="og-image-type" />
+        <meta
+          property="og:image:alt"
+          content="Eight Nikxname paintings hung as the Marché share card"
+          key="og-image-alt"
+        />
+        <meta name="twitter:card" content="summary_large_image" key="twitter-card" />
+        <meta name="twitter:title" content="Marché · Nikxname" key="twitter-title" />
+        <meta
+          name="twitter:description"
+          content="Live Nikxname listings from the studio, OpenSea and Raster. Studio asks can be collected here."
+          key="twitter-desc"
+        />
+        <meta name="twitter:image" content="https://explore.nikxart.xyz/marche/share.jpg?v=wall" key="twitter-image" />
+        <meta name="robots" content="index,follow" />
+        <link rel="canonical" href="https://explore.nikxart.xyz/marche" />
       </Head>
       <header className="ex-nav">
         <div className="ex-nav-left">
@@ -611,7 +846,7 @@ export default function MarchePage() {
             <a className="ex-nav-link ex-nav-who" href="/who">
               Who?
             </a>
-            <a className="ex-nav-link is-active" href="/marche">
+            <a className="ex-nav-link is-active" href="/marche" aria-current="page">
               Marché
             </a>
           </nav>
@@ -623,21 +858,36 @@ export default function MarchePage() {
             onClick={() => setDark((v) => !v)}
             aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
           >
-            {dark ? '☀' : '☾'}
+            <ThemeGlyph dark={dark} />
           </button>
-          <LivePill />
           <a className="ex-nav-garden" href="/garden">
             Garden
           </a>
         </div>
       </header>
 
+      <section className="ex-marche-niche">
+        <div className="ex-marche-plate" role="img" aria-label="Marché">
+          <span className="ex-marche-plate-name" aria-hidden="true">Marché</span>
+          <span className="ex-marche-plate-rule" aria-hidden="true" />
+          <span className="ex-marche-plate-sub" aria-hidden="true">
+            where works find
+            <br />
+            their walls..
+          </span>
+          <i aria-hidden="true" />
+          <i aria-hidden="true" />
+          <i aria-hidden="true" />
+          <i aria-hidden="true" />
+        </div>
+        <span className="ex-marche-plate-sheen" aria-hidden="true" />
+      </section>
+
       <section className="ex-marche-hero">
         <p className="ex-atelier-kicker">{view === 'listed' ? 'Listings' : 'Looking'}</p>
-        <h1 className="ex-atelier-title">Marché</h1>
         <p className="ex-atelier-lead">
           {view === 'listed'
-            ? 'Live Nikxname listings from OpenSea and Raster. Still until hover — View on a phone. Acquire opens the active sale.'
+            ? 'Live listings from the studio, OpenSea and Raster. Studio asks can be collected here.'
             : 'The rest of the catalogue. A live ask shows as listed; everything else is an offer to the holder on OpenSea.'}
         </p>
         <div className="ex-atelier-toolbar">
@@ -675,7 +925,7 @@ export default function MarchePage() {
             className="ex-atelier-btn"
             onClick={() => setOpen(new Set(activeGroups.map((g) => g.id)))}
           >
-            View all
+            All
           </button>
           <button
             type="button"
@@ -683,7 +933,7 @@ export default function MarchePage() {
             disabled={busy}
             onClick={() => void load(true)}
           >
-            {busy ? 'Refreshing…' : 'Latest curation'}
+            {busy ? 'Refreshing…' : 'Refresh'}
           </button>
           <div className="ex-density" role="group" aria-label="Size">
             {(Object.keys(DENSITY) as Density[]).map((d) => (
@@ -700,7 +950,40 @@ export default function MarchePage() {
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            className={`ex-atelier-btn ex-marche-plus${deskOpen ? ' is-on' : ''}`}
+            aria-expanded={deskOpen}
+            aria-label={deskOpen ? 'Close the desk' : 'Open the desk'}
+            onClick={() => setDeskOpen((open) => !open)}
+          >
+            {deskOpen ? '–' : '+'}
+          </button>
         </div>
+        {deskOpen ? (
+          <form
+            className="ex-marche-desk"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void askDesk();
+            }}
+          >
+            {deskLines.map((line, i) => (
+              <p key={`${line.role}-${i}`} className={line.role === 'you' ? 'is-you' : undefined}>
+                {line.text}
+              </p>
+            ))}
+            <input
+              ref={deskField}
+              value={deskText}
+              onChange={(event) => setDeskText(event.target.value)}
+              placeholder="A work or a note"
+              aria-label="Ask the desk"
+              disabled={deskBusy}
+              maxLength={400}
+            />
+          </form>
+        ) : null}
         {filterOpen ? (
           <div className="ex-marche-filters">
             <button type="button" className={filter === 'all' ? 'is-on' : undefined} onClick={() => setFilter('all')}>
@@ -726,27 +1009,9 @@ export default function MarchePage() {
         {note ? <p className="ex-atelier-note">{note}</p> : null}
       </section>
 
-      <a className="ex-marche-block" href="/on-the-block">
-        <span className="ex-marche-block-frame">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={BLOCK_SHARE} alt={`${BLOCK_WORK_TITLE} hung as a triptych`} />
-        </span>
-        <span className="ex-marche-block-meta">
-          <span className="ex-nav-live is-live" aria-hidden="true">
-            <span className="ex-nav-live-dot" />
-            Auction
-          </span>
-          <span className="ex-marche-block-copy">
-            <em>On The Block</em>
-            <strong>{BLOCK_WORK_TITLE}</strong>
-            <span>Devil · Pendant · Angel</span>
-          </span>
-        </span>
-      </a>
-
       {view === 'listed' && groups.length === 0 && !busy ? (
         <p className="ex-atelier-lead" style={{ padding: '0 6vw 48px' }}>
-          No live listings returned yet. Latest curation retries OpenSea and Raster.
+          No live listings returned yet. Refreshing.. try again in a moment.
         </p>
       ) : null}
 
@@ -849,13 +1114,18 @@ export default function MarchePage() {
           })}
 
       <footer className="ex-footer">
-        <span className="ex-footer-copy">© {new Date().getFullYear()} Nikxname</span>
+        <span className="ex-footer-copy">© 2026 Nikxname · Marché</span>
         <div className="ex-footer-links">
-          <LivePill />
-          <a className="ex-footer-who" href="/who">
-            Who?
+          <a href="/marche">Marché</a>
+          <a
+            href="https://x.com/nikxname"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="@nikxname on X, opens in a new tab"
+          >
+            X
           </a>
-          <a href="/garden">Garden</a>
+          <CollectorFold />
         </div>
       </footer>
 

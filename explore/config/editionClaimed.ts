@@ -4,7 +4,6 @@
  */
 const CLAIMED: Record<string, number> = {
   'the-void::flutter into the void': 17,
-  'for-you::echo from within': 7,
   'a-familiar-burn::puzzling eye': 9,
 };
 

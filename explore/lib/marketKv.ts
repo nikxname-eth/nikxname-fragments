@@ -10,8 +10,9 @@ export type Kv = {
 export const KEYS = {
   flags: 'atelier:market:flags:v1',
   index: 'market:index:v1',
-  desk: 'market:desk:v1',
+  desk: 'market:desk:v2',
   lookbook: 'lookbook:v1',
+  marche: 'marche:listings:v3',
   gardenHold: (w: string) => `garden:hold:${w.toLowerCase()}`,
   order: (hash: string) => `market:order:${hash.toLowerCase()}`,
 };
@@ -24,14 +25,25 @@ const emptyIndex = (): MarketIndex => ({
   policies: [],
 });
 
+function unionReady<T extends string>(opened: readonly T[], stored?: readonly T[]): T[] {
+  return [...new Set<T>([...opened, ...(stored || [])])];
+}
+
 export async function readFlags(kv: Kv | undefined): Promise<MarketFlags> {
-  if (!kv) return defaultFlags();
+  const opened = defaultFlags();
+  if (!kv) return opened;
   try {
     const raw = await kv.get(KEYS.flags);
-    if (!raw) return defaultFlags();
-    return { ...defaultFlags(), ...(JSON.parse(raw) as MarketFlags) };
+    if (!raw) return opened;
+    const stored = JSON.parse(raw) as MarketFlags;
+    return {
+      ...opened,
+      ...stored,
+      chainReady: unionReady(opened.chainReady, stored.chainReady),
+      standardsReady: unionReady(opened.standardsReady, stored.standardsReady),
+    };
   } catch {
-    return defaultFlags();
+    return opened;
   }
 }
 
@@ -102,8 +114,14 @@ export async function bustCaches(kv: Kv) {
     await kv.delete?.(KEYS.lookbook);
     await kv.delete?.(KEYS.gardenHold(ARTIST_MINT_WALLET));
     await kv.delete?.(KEYS.desk);
+    await kv.delete?.(KEYS.marche);
   } catch {
     /* Pages KV may lack delete — overwrite short TTL */
+  }
+  try {
+    await kv.put(KEYS.marche, '', { expirationTtl: 60 });
+  } catch {
+    /* ignore */
   }
 }
 

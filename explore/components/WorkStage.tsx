@@ -5,10 +5,14 @@ import { SERIES, getSeriesById, LIVE_SITE } from '../config/catalog';
 import { getChainCollection } from '../lib/chainWorks';
 import { fetchTokenOwner, type OwnerResult } from '../lib/owner';
 import { downloadAsset } from '../lib/downloadAsset';
+import { hangFor } from '../lib/hang';
 import { shareAssetForWork } from '../lib/shareAssets';
 import {
+  AFTERGLOW_LOOK,
   catalogueThumbUrl,
   defaultTierId,
+  isAfterglowLook,
+  isVideoWork,
   lowerTierId,
   mediaTiersFor,
   observeStillUrl,
@@ -18,7 +22,12 @@ import {
   theatreStillUrl,
   type MediaTierId,
 } from '../lib/mediaUrl';
+import { hangStill } from './OnesCollection';
+import { consumeVoicesSet, voicesPanelLabel, voicesPanelRank } from '../lib/voicesWorks';
 import { CanvasLook } from './CanvasLook';
+import { SquaresIcon, TriptychSet } from './TriptychSet';
+import { OutArrow, WayArrow } from './Marks';
+import { SitLine } from './SitLine';
 
 type Props = {
   work: ExploreWork | null;
@@ -34,9 +43,7 @@ type Props = {
 const THEATRE_SERIES = SERIES.filter((s) => s.id !== 'market').map((s) => s.id);
 
 function theaterNeighborStill(w: ExploreWork): string {
-  const master = stillMasterUrl(w);
-  if (master) return theatreStillUrl(master) || master;
-  return preferStill(w);
+  return hangFor(w)?.url1280 || theatreStillUrl(stillMasterUrl(w)) || preferStill(w);
 }
 
 const MAX_ZOOM = 5;
@@ -69,6 +76,13 @@ export function WorkStage({
   const canNext = index >= 0 && index < collectionWorks.length - 1;
   const nextWork = canNext ? collectionWorks[index + 1] : null;
   const prevWork = canPrev ? collectionWorks[index - 1] : null;
+  const fragmentTotal = collectionWorks.filter((w) => w.kind === 'fragment').length;
+  const placeLine =
+    work?.kind === 'fragment' && work.pieceNumber != null
+      ? `Fragment ${work.pieceNumber} of ${fragmentTotal || work.pieceNumber}`
+      : index >= 0 && collectionWorks.length > 1
+        ? `${index + 1} of ${collectionWorks.length}`
+        : '';
 
   const seriesIdx = work ? THEATRE_SERIES.indexOf(work.seriesId) : -1;
   const prevSeriesId = seriesIdx > 0 ? THEATRE_SERIES[seriesIdx - 1] : null;
@@ -103,6 +117,10 @@ export function WorkStage({
   const qTimer = useRef(0);
   const [magnifyOn, setMagnifyOn] = useState(false);
   const [observeOpen, setObserveOpen] = useState(false);
+  const [setOn, setSetOn] = useState(false);
+  const voicesHere = Boolean(work && voicesPanelRank(work) != null);
+  const [sitting, setSitting] = useState(false);
+  const [satFor, setSatFor] = useState(0);
   const dragRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const swipeRef = useRef<{ x: number; y: number } | null>(null);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
@@ -112,6 +130,7 @@ export function WorkStage({
   const mediaNodeRef = useRef<HTMLImageElement | HTMLVideoElement | null>(null);
 
   const tiers = useMemo(() => (work ? mediaTiersFor(work) : []), [work]);
+  const afterglow = Boolean(work && (work.id === 'side-notes-2' || isAfterglowLook(work.mediaUrl)));
   const activeTier =
     tiers.find((t) => t.id === tierId) ||
     tiers.find((t) => t.id === defaultTierId(tiers)) ||
@@ -123,9 +142,8 @@ export function WorkStage({
       ? work.originCoverUrl || work.coverUrl || preferredSrc
       : preferredSrc;
   const fullSrc = fullSrcRaw;
-  const posterSrc = work
-    ? catalogueThumbUrl(preferStill(work), 720) || preferStill(work)
-    : '';
+  const hang = work ? hangFor(work) : null;
+  const posterSrc = hang?.url1280 || (work ? catalogueThumbUrl(preferStill(work), 720) || preferStill(work) : '');
 
   const statement = useMemo(() => {
     if (!work) return '';
@@ -196,6 +214,25 @@ export function WorkStage({
   }, [work?.id, resetView]);
 
   useEffect(() => {
+    setSatFor(0);
+    if (!sitting || !work) return;
+    const started = Date.now();
+    const id = window.setInterval(() => {
+      setSatFor(Math.floor((Date.now() - started) / 1000));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [sitting, work?.id]);
+
+  const sitHeld = magnifyOn || scale > 1 || panelOpen || observeOpen;
+  const sitAdvance = useRef<() => void>(() => {});
+  sitAdvance.current = () => {
+    if (collectionWorks.length < 2 || !work) return;
+    const at = collectionWorks.findIndex((w) => w.id === work.id);
+    const next = collectionWorks[(Math.max(at, 0) + 1) % collectionWorks.length];
+    if (next && next.id !== work.id) onNavigate(next);
+  };
+
+  useEffect(() => {
     const phone = window.matchMedia('(max-width: 900px), (pointer: coarse)');
     const apply = () => setIsPhone(phone.matches);
     apply();
@@ -213,6 +250,34 @@ export function WorkStage({
     flashQuality();
     return () => window.clearTimeout(qTimer.current);
   }, [work?.id, flashQuality]);
+
+  useEffect(() => {
+    if (!work || isVideo || tierId !== 'fit') return;
+    const next = hangFor(work)?.url;
+    if (!next) return;
+    let dead = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!dead) setTierId('2k');
+    };
+    img.src = next;
+    return () => {
+      dead = true;
+    };
+  }, [work, isVideo, tierId]);
+
+  useEffect(() => {
+    if (!afterglow || tierId === 'original' || scale < 1.5) return;
+    let dead = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!dead) setTierId('original');
+    };
+    img.src = AFTERGLOW_LOOK.full;
+    return () => {
+      dead = true;
+    };
+  }, [afterglow, scale, tierId]);
 
   /** Warm next/prev stills so collection navigation feels instant */
   useEffect(() => {
@@ -241,6 +306,43 @@ export function WorkStage({
     const el = stripRef.current.querySelector<HTMLElement>(`[data-thumb-index="${index}"]`);
     el?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   }, [index, work?.id]);
+
+  useEffect(() => {
+    const onArm = () => {
+      if (consumeVoicesSet()) setSetOn(true);
+    };
+    window.addEventListener('nikx-voices-set', onArm);
+    return () => window.removeEventListener('nikx-voices-set', onArm);
+  }, []);
+
+  useEffect(() => {
+    if (!work || voicesPanelRank(work) == null) {
+      setSetOn(false);
+      return;
+    }
+    if (consumeVoicesSet()) setSetOn(true);
+  }, [work?.id]);
+
+  const voicesCells = useMemo(() => {
+    if (!voicesHere) return [];
+    const pool = collectionWorks.length ? collectionWorks : works;
+    return [0, 1, 2]
+      .map((rank) => pool.find((item) => voicesPanelRank(item) === rank))
+      .filter((item): item is ExploreWork => Boolean(item))
+      .map((item, i) => ({
+        src: isVideoWork(item) ? item.mediaUrl || '' : hangStill(item),
+        poster: hangStill(item),
+        label: voicesPanelLabel(i),
+        video: isVideoWork(item),
+      }));
+  }, [voicesHere, collectionWorks, works]);
+  const showSet = setOn && voicesCells.length === 3;
+
+  useEffect(() => {
+    if (!showSet) return;
+    const node = mediaNodeRef.current;
+    if (node instanceof HTMLVideoElement) node.pause();
+  }, [showSet, work?.id]);
 
   useEffect(() => {
     if (!work) return;
@@ -324,13 +426,14 @@ export function WorkStage({
       setScale(s);
       if (s > 1) {
         setMagnifyOn(true);
-        loadHiStill();
+        if (afterglow) setTierId((cur) => (cur === 'original' || cur === '4k' ? cur : '4k'));
+        else loadHiStill();
       } else {
         setMagnifyOn(false);
         setOffset({ x: 0, y: 0 });
       }
     },
-    [loadHiStill],
+    [afterglow, loadHiStill],
   );
 
   const exitMagnify = useCallback(() => {
@@ -454,7 +557,7 @@ export function WorkStage({
     <AnimatePresence>
       {work && (
         <motion.div
-          className={`ex-theatre${panelOpen ? ' is-panel' : ''}${magnifyOn || scale > 1 ? ' is-zoom' : ''}`}
+          className={`ex-theatre${panelOpen ? ' is-panel' : ''}${magnifyOn || scale > 1 ? ' is-zoom' : ''}${sitting ? ' is-sitting' : ''}${showSet ? ' is-set' : ''}`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
@@ -465,18 +568,41 @@ export function WorkStage({
         >
           <header className="ex-theatre-top">
             <button type="button" className="ex-theatre-text-glow ex-theatre-back" onClick={onClose}>
-              ← Catalogue
+              <WayArrow dir="left" /> Catalogue
             </button>
             <div className="ex-theatre-top-center">
-              <h1 className="ex-theatre-work-title">{work.title}</h1>
+              <h1 className="ex-theatre-work-title">{showSet ? 'Voices Of Time' : work.title}</h1>
               <span className="ex-theatre-kicker">
-                {seriesLabel}
-                {collectionWorks.length > 1 && index >= 0
+                {showSet ? (
+                  '1 of 1 · Panels 01–03'
+                ) : sitting && placeLine ? (
+                  placeLine
+                ) : (
+                  seriesLabel
+                )}
+                {!showSet && !sitting && collectionWorks.length > 1 && index >= 0
                   ? ` · ${index + 1} of ${collectionWorks.length}`
                   : ''}
+                {!showSet && sitting ? (
+                  <span className="ex-theatre-dwell" aria-label="Time with this work">
+                    {Math.floor(satFor / 60)}:{String(satFor % 60).padStart(2, '0')}
+                  </span>
+                ) : null}
               </span>
             </div>
             <div className="ex-theatre-top-right">
+              {voicesHere ? (
+                <button
+                  type="button"
+                  className="ex-theatre-save ex-set-toggle"
+                  aria-pressed={showSet}
+                  aria-label={showSet ? 'Single' : 'All three'}
+                  onClick={() => setSetOn((v) => !v)}
+                >
+                  <SquaresIcon />
+                  <span className="ex-theatre-save-label">{showSet ? 'Single' : 'All three'}</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 className={`ex-theatre-save ex-theatre-observe${observeOpen ? ' is-on' : ''}`}
@@ -543,7 +669,7 @@ export function WorkStage({
                   />
                 </svg>
               </button>
-              {nextWork ? (
+              {!sitting && nextWork ? (
                 <button
                   type="button"
                   className="ex-theatre-next"
@@ -552,12 +678,12 @@ export function WorkStage({
                   <span className="ex-theatre-next-label">Next work</span>
                   <span className="ex-theatre-next-title">{nextWork.title}</span>
                   <span className="ex-theatre-next-arrow" aria-hidden>
-                    →
+                    <WayArrow dir="right" />
                   </span>
                 </button>
-              ) : (
+              ) : !sitting ? (
                 <span className="ex-theatre-next is-end">End of collection</span>
-              )}
+              ) : null}
               <button
                 type="button"
                 className="ex-theatre-close"
@@ -569,9 +695,28 @@ export function WorkStage({
               </button>
             </div>
           </header>
+          <SitLine
+            active={sitting && collectionWorks.length > 1}
+            held={sitHeld}
+            token={work.id}
+            onDone={() => sitAdvance.current()}
+          />
 
           <div className="ex-theatre-stage">
             <div className="ex-theatre-wall">
+            {showSet && voicesCells.length === 3 ? (
+              <TriptychSet
+                cells={voicesCells}
+                onPick={(i) => {
+                  const pool = collectionWorks.length ? collectionWorks : works;
+                  const picked = [0, 1, 2]
+                    .map((rank) => pool.find((item) => voicesPanelRank(item) === rank))
+                    .filter((item): item is ExploreWork => Boolean(item))[i];
+                  setSetOn(false);
+                  if (picked) onNavigate(picked);
+                }}
+              />
+            ) : null}
             <div className="ex-theatre-hang">
             <div
               className="ex-theatre-canvas ex-arrange-frame"
@@ -602,7 +747,7 @@ export function WorkStage({
                       rel="noopener noreferrer"
                       className="ex-theatre-link"
                     >
-                      Open source file ↗
+                      Open source file <OutArrow />
                     </a>
                   )}
                 </div>
@@ -644,14 +789,14 @@ export function WorkStage({
                 />
               ) : (
                 <img
-                  key={fullSrc}
+                  key={afterglow ? work.id : fullSrc}
                   ref={(n) => {
                     mediaRef.current = n;
                     mediaNodeRef.current = n;
                   }}
                   className={`ex-theatre-media${mediaReady ? ' is-ready' : ''}`}
                   src={fullSrc}
-                  alt={work.title}
+                  alt={`${work.title}, from ${seriesLabel}, by Nikxname`}
                   draggable={false}
                   decoding="async"
                   fetchPriority="high"
@@ -717,15 +862,29 @@ export function WorkStage({
 
             {/* Bottom bar: Random | series + strip | Details (aligned) */}
             <div className="ex-theatre-carousel-bar">
-              {onRandom ? (
-                <button type="button" className="ex-theatre-random" onClick={onRandom}>
-                  Random Artwork
+              <div className="ex-theatre-bar-start">
+                {onRandom ? (
+                  <button type="button" className="ex-theatre-random" onClick={onRandom}>
+                    Random Artwork
+                  </button>
+                ) : null}
+                {onRandom ? (
+                  <span className="ex-theatre-bar-sep" aria-hidden>
+                    |
+                  </span>
+                ) : null}
+                <button
+                  type="button"
+                  className={`ex-theatre-random${sitting ? ' is-on' : ''}`}
+                  aria-pressed={sitting}
+                  onClick={() => setSitting((v) => !v)}
+                >
+                  {sitting ? 'Sitting' : 'Sit'}
                 </button>
-              ) : (
-                <span className="ex-theatre-random-spacer" aria-hidden />
-              )}
+              </div>
 
               <div className="ex-theatre-carousel">
+                {(!prevSeriesId || !onSeriesShift) && !prevSeriesLabel ? null : (
                 <button
                   type="button"
                   className="ex-theatre-series-nav"
@@ -739,9 +898,10 @@ export function WorkStage({
                       <span className="ex-theatre-series-name">{prevSeriesLabel}</span>
                     </>
                   ) : (
-                    <span className="ex-theatre-series-name is-empty">-</span>
+                    <span className="ex-theatre-series-name is-empty" />
                   )}
                 </button>
+                )}
 
                 <div className="ex-theatre-strip-wrap">
                   <div
@@ -787,6 +947,7 @@ export function WorkStage({
                   </div>
                 </div>
 
+                {(!nextSeriesId || !onSeriesShift) && !nextSeriesLabel ? null : (
                 <button
                   type="button"
                   className="ex-theatre-series-nav is-next"
@@ -800,9 +961,10 @@ export function WorkStage({
                       <span className="ex-theatre-series-dir">›</span>
                     </>
                   ) : (
-                    <span className="ex-theatre-series-name is-empty">-</span>
+                    <span className="ex-theatre-series-name is-empty" />
                   )}
                 </button>
+                )}
               </div>
 
               <button
@@ -956,27 +1118,27 @@ export function WorkStage({
                         target="_blank"
                         rel="noopener noreferrer"
                       >
-                        View original ↗
+                        View original <OutArrow />
                       </a>
                     )}
                     {work.openSeaUrl && (
                       <a href={work.openSeaUrl} target="_blank" rel="noopener noreferrer">
-                        View on OpenSea ↗
+                        OpenSea Link
                       </a>
                     )}
                     {work.manifoldUrl && (
                       <a href={work.manifoldUrl} target="_blank" rel="noopener noreferrer">
-                        View on Manifold ↗
+                        View on Manifold <OutArrow />
                       </a>
                     )}
                     {work.rasterUrl && (
                       <a href={work.rasterUrl} target="_blank" rel="noopener noreferrer">
-                        View on Raster ↗
+                        View on Raster <OutArrow />
                       </a>
                     )}
                     {work.tags?.includes('live') && (
                       <a href={LIVE_SITE} target="_blank" rel="noopener noreferrer">
-                        Mint live ↗
+                        Mint live <OutArrow />
                       </a>
                     )}
                   </div>

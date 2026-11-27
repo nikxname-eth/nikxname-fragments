@@ -17,7 +17,11 @@ function saveBlob(blob: Blob, filename: string): void {
 
 /** Same-origin proxy avoids CDN CORS limits on programmatic downloads. */
 export async function downloadAsset(url: string, filename: string): Promise<void> {
-  const proxyUrl = `${DOWNLOAD_PROXY}?url=${encodeURIComponent(url)}&name=${encodeURIComponent(filename)}`;
+  const pathOnly = url.split('#')[0].split('?')[0];
+  const local = pathOnly.startsWith('/hang/') || pathOnly.startsWith('/afterglow/');
+  const proxyUrl = local
+    ? `${DOWNLOAD_PROXY}?f=${encodeURIComponent(pathOnly)}&name=${encodeURIComponent(filename)}`
+    : `${DOWNLOAD_PROXY}?url=${encodeURIComponent(url)}&name=${encodeURIComponent(filename)}`;
   const response = await fetch(proxyUrl);
   if (!response.ok) {
     throw new Error(`Download failed (${response.status})`);

@@ -2,6 +2,7 @@
 
 # dependencies
 /node_modules
+node_modules/
 /.pnp
 .pnp.js
 
@@ -11,7 +12,9 @@
 
 # next.js
 /.next/
+**/.next/
 /out/
+**/out/
 /explore/.next/
 /explore/out/
 /blossoms/.next/
@@ -19,10 +22,15 @@
 
 # production
 /build
+**/build/
+**/dist/
 
 # misc
 .DS_Store
 *.pem
+*.key
+id_rsa
+id_ed25519
 
 # debug
 npm-debug.log*
@@ -31,10 +39,10 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # local env files
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env*
+!.env.example
+**/.env*
+!**/.env.example
 .dev.vars
 **/.dev.vars
 .secrets/

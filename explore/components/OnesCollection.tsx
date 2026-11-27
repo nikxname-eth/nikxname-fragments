@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ExploreWork } from '../config/catalog';
+import { getSeriesById, type ExploreWork } from '../config/catalog';
 import {
   BLOCK_BLIP,
-  BLOCK_PAGE,
   BLOCK_PANELS,
   BLOCK_WORK_TITLE,
   blockPanelRevealed,
 } from '../config/on-the-block';
 import { catalogueThumbUrl, isVideoWork, stillMasterUrl } from '../lib/mediaUrl';
+import { requestVoicesSet, voicesPanelLabel } from '../lib/voicesWorks';
 import { getFeatureCacheItems } from '../lib/previews';
 
 type Props = {
@@ -16,7 +16,12 @@ type Props = {
   onSelect: (work: ExploreWork) => void;
 };
 
-function hangStill(work: ExploreWork) {
+function artworkAlt(work: ExploreWork): string {
+  const collection = work.collectionLabel || getSeriesById(work.seriesId)?.label || 'Nikxname';
+  return `${work.title}, from ${collection}, by Nikxname`;
+}
+
+export function hangStill(work: ExploreWork) {
   const cached = getFeatureCacheItems().find(
     (item) => item.seriesId === work.seriesId && item.workId === work.id,
   )?.featureUrl;
@@ -29,11 +34,6 @@ function hangStill(work: ExploreWork) {
 function hangFallback(work: ExploreWork) {
   return work.originCoverUrl || work.coverUrl || stillMasterUrl(work) || '';
 }
-
-/** Burn The Roses is 1920×1152. A 16:9 frame leaves a dark margin around it. */
-const HANG_RATIO: Record<string, string> = {
-  'one-of-ones-3': '5 / 3',
-};
 
 const VOICES_ORDER = ['one-of-ones-7', 'one-of-ones-6', 'one-of-ones-5'];
 
@@ -93,16 +93,9 @@ function OnesHang({
       <button
         ref={frameRef}
         type="button"
-        className={`${frameClass || 'ex-ones-hang-frame'}${isActive ? ' is-active' : ''}`}
-        style={
-          frameClass
-            ? undefined
-            : HANG_RATIO[work.id]
-              ? { aspectRatio: HANG_RATIO[work.id] }
-              : undefined
-        }
+        className={`${frameClass || 'ex-ones-hang-frame exh-frame'}${isActive ? ' is-active' : ''}`}
         onClick={() => onSelect(work)}
-        aria-label={`Look closer at ${caption || work.title}`}
+        aria-label={`Observe ${caption || work.title}`}
       >
         {video ? (
           // eslint-disable-next-line jsx-a11y/media-has-caption
@@ -119,7 +112,7 @@ function OnesHang({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={still}
-            alt=""
+            alt={artworkAlt(work)}
             decoding="async"
             loading="lazy"
             onError={(e) => {
@@ -136,12 +129,7 @@ function OnesHang({
   );
 
   if (frameClass) return frame;
-  return (
-    <article className="ex-ones-hang">
-      <h3 className="ex-ones-hang-title">{work.title}</h3>
-      {frame}
-    </article>
-  );
+  return <article className="ex-ones-hang">{frame}</article>;
 }
 
 function VoicesTriptych({
@@ -154,8 +142,15 @@ function VoicesTriptych({
   );
   if (!ordered.length) return null;
 
+  const openSet = () => {
+    const first = ordered[0];
+    if (!first) return;
+    requestVoicesSet();
+    onSelect(first);
+  };
+
   return (
-    <section className="ex-voices-hang" aria-label="Voices Of Time">
+    <section className="ex-voices-hang sn-wall sn-band" aria-label="Voices Of Time">
       <div className="ex-section-head">
         <h2 className="ex-section-title">{BLOCK_WORK_TITLE}</h2>
       </div>
@@ -165,22 +160,28 @@ function VoicesTriptych({
           const panel = BLOCK_PANELS[i];
           const open = panel ? blockPanelRevealed(panel) : true;
           return (
-            <OnesHang
-              key={work.id}
-              work={work}
-              isActive={activeId === work.id}
-              onSelect={onSelect}
-              frameClass="ex-voices-cell"
-              caption={open ? work.subtitle || work.title : 'Unrevealed'}
-              indexLabel={String(i + 1).padStart(2, '0')}
-            />
+            <div className="ex-voices-slot" key={work.id}>
+              <i className="sn-lamp" aria-hidden="true" />
+              <OnesHang
+                work={work}
+                isActive={activeId === work.id}
+                onSelect={onSelect}
+                frameClass="ex-voices-cell exh-frame"
+                caption={open ? voicesPanelLabel(i) : 'Unrevealed'}
+              />
+            </div>
           );
         })}
       </div>
-      <hr className="ex-afb-rule" />
-      <a className="ex-read-more" href={BLOCK_PAGE}>
-        Look Closer
-      </a>
+      <div className="sn-under">
+        <div>
+          <p className="exh-plaque-t">{BLOCK_WORK_TITLE}</p>
+          <p className="ex-afb-will-note">{BLOCK_BLIP}</p>
+          <button type="button" className="exh-plaque-go" onClick={openSet}>
+            View all three ›
+          </button>
+        </div>
+      </div>
     </section>
   );
 }
@@ -191,7 +192,19 @@ function OnesDesk({ works, activeId, onSelect }: Props) {
   if (!work) return null;
 
   return (
-    <section className="ex-ones-desk" aria-label="1 of 1s">
+    <section className="ex-ones-desk" aria-label="1 of 1">
+      <div className="sn-wall sn-band ex-ones-wall">
+        <i className="sn-lamp" aria-hidden="true" />
+        <OnesHang
+          key={work.id}
+          work={work}
+          isActive={activeId === work.id}
+          onSelect={onSelect}
+        />
+        <p className="ex-ones-hint">Observe</p>
+      </div>
+      <div className="ex-ones-pick">
+      <h2 className="ex-ones-hang-title">{work.title}</h2>
       <div className="ex-ones-minis" role="tablist" aria-label="Choose a work">
         {works.map((item) => {
           const thumb = catalogueThumbUrl(item.coverUrl, 480) || item.coverUrl;
@@ -207,20 +220,14 @@ function OnesDesk({ works, activeId, onSelect }: Props) {
             >
               <span className="ex-ones-mini-frame">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={thumb} alt="" decoding="async" />
+                <img src={thumb} alt={artworkAlt(item)} decoding="async" />
               </span>
               <span className="ex-ones-mini-name">{item.title}</span>
             </button>
           );
         })}
       </div>
-      <OnesHang
-        key={work.id}
-        work={work}
-        isActive={activeId === work.id}
-        onSelect={onSelect}
-      />
-      <p className="ex-ones-hint">Click the frame to look closer</p>
+      </div>
     </section>
   );
 }

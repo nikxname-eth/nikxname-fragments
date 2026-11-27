@@ -1,6 +1,6 @@
 import { verifyArtistSig } from '../../../lib/atelierAuth';
 import { defaultFlags } from '../../../lib/marketTypes';
-import { readFlags, writeFlags, type Kv } from '../../../lib/marketKv';
+import { bustCaches, readFlags, writeFlags, type Kv } from '../../../lib/marketKv';
 
 type Env = { GARDEN_EGG?: Kv };
 
@@ -59,5 +59,6 @@ export const onRequestPut = async (context: { request: Request; env: Env }) => {
     updatedAt: new Date().toISOString(),
   };
   await writeFlags(kv, next);
+  await bustCaches(kv);
   return json({ ok: true, flags: next });
 };

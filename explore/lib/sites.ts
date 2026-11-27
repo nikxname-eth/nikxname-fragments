@@ -33,6 +33,7 @@ export function collectionSite(seriesId: string): CollectionSite | undefined {
 
 /** Working share URL (Explore path). Subdomains resolve once DNS CNAMEs are live. */
 export function collectionHref(seriesId: string, slug?: string): string {
+  if (seriesId === 'side-notes') return 'https://explore.nikxart.xyz/burnout';
   const base = `https://explore.nikxart.xyz/${seriesId}`;
   return slug ? `${base}/${slug}` : base;
 }

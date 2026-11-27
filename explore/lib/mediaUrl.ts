@@ -4,7 +4,10 @@
  */
 
 import type { ExploreWork } from '../config/catalog';
-import { optimizeAssetUrl } from './previews';
+import wallStillsJson from '../data/wall-stills.json';
+import { WORKS } from './ladies-data';
+import { hangFor } from './hang';
+import { getFeatureCacheItems, optimizeAssetUrl } from './previews';
 
 export type MediaTierId = 'fit' | '720' | '1080' | '2k' | '4k' | '8k' | '11k' | 'original';
 
@@ -28,6 +31,51 @@ const TIER_RANK: Record<MediaTierId, number> = {
 
 /** Lazy / Fit stills — long edge at least 1200px. */
 export const FIT_LONG_EDGE = 1600;
+
+/** Afterglow stills. The wall and the first look use 1600. 3840 follows. 8888 is a close look. */
+export const AFTERGLOW_LOOK = {
+  fit: '/afterglow/afterglow-1600.jpg',
+  mid: '/afterglow/afterglow-3840.jpg',
+  full: '/afterglow/afterglow-8888.jpg?v=92',
+} as const;
+
+export function isAfterglowLook(url: string | undefined | null): boolean {
+  return Boolean(url && url.includes('/afterglow/afterglow-'));
+}
+
+export type LookStages = { fit: string; mid: string; full: string };
+
+type LadyStill = { src1600?: string; src3840?: string; srcFull?: string };
+
+const ladiesByPath = new Map<string, LookStages>();
+for (const work of WORKS as LadyStill[]) {
+  if (!work.src1600 || !work.src3840 || !work.srcFull) continue;
+  if (work.src3840.includes('undefined') || work.srcFull.includes('undefined')) continue;
+  ladiesByPath.set(work.src1600.split(/[?#]/)[0], {
+    fit: work.src1600,
+    mid: work.src3840,
+    full: work.srcFull,
+  });
+}
+
+const stagesBySrc = new Map<string, LookStages>();
+
+/** Fit, mid and full for one still. The query is ignored when matching. Afterglow keeps its three URLs. */
+export function lookStages(src: string | undefined | null): LookStages | null {
+  if (!src) return null;
+  const cached = stagesBySrc.get(src);
+  if (cached) return cached;
+  const path = src.split(/[?#]/)[0];
+  if (path.includes('/afterglow/afterglow-')) {
+    stagesBySrc.set(src, AFTERGLOW_LOOK);
+    return AFTERGLOW_LOOK;
+  }
+  const ladies = ladiesByPath.get(path);
+  if (!ladies) return null;
+  const stages = ladies.fit === src ? ladies : { fit: src, mid: ladies.mid, full: ladies.full };
+  stagesBySrc.set(src, stages);
+  return stages;
+}
 /** Theatre / Arrange 4K stills. */
 export const HI_LONG_EDGE = 3840;
 
@@ -113,6 +161,30 @@ export function mediaTiersFor(work: ExploreWork): MediaTier[] {
     tiers.push(tier);
   };
 
+  const hang = hangFor(work);
+  const afterglow = isAfterglowLook(work.mediaUrl) || isAfterglowLook(work.mediaUrlHi) || work.id === 'side-notes-2';
+  if (hang && !isVideoWork(work)) {
+    push({ id: 'fit', label: 'Fit', url: hang.url1280, kind: 'image' });
+    push({ id: '2k', label: '2560', url: hang.url, kind: 'image' });
+    if (afterglow) {
+      push({ id: '4k', label: '3840', url: AFTERGLOW_LOOK.mid, kind: 'image' });
+      push({ id: 'original', label: '8888', url: AFTERGLOW_LOOK.full, kind: 'image' });
+    } else {
+      const master = stillMasterUrl(work);
+      if (master && master !== hang.url && !master.includes('/cdn-cgi/image/') && !master.includes('/hang/')) {
+        push({ id: 'original', label: 'Full', url: master, kind: 'image' });
+      }
+    }
+    return tiers;
+  }
+
+  if (afterglow) {
+    push({ id: 'fit', label: 'Fit', url: AFTERGLOW_LOOK.fit, kind: 'image' });
+    push({ id: '4k', label: '3840', url: AFTERGLOW_LOOK.mid, kind: 'image' });
+    push({ id: 'original', label: '8888', url: AFTERGLOW_LOOK.full, kind: 'image' });
+    return tiers;
+  }
+
   if (isVideoWork(work) && work.mediaUrl) {
     for (const url of [work.mediaUrl, work.mediaUrlHi, work.mediaUrlMax]) {
       if (!url) continue;
@@ -168,6 +240,46 @@ export function theatreStillUrl(url: string | undefined, width = FIT_LONG_EDGE):
     return optimizeAssetUrl(url, { width, quality, format: 'auto' });
   }
   return url;
+}
+
+/** A picture the wall may request. Arweave masters stay off the hang. */
+function hangableStill(url: string): boolean {
+  if (url.includes('assets.nikxart.xyz')) return true;
+  return url.startsWith('/') && !url.startsWith('//');
+}
+
+const wallStillByWork = new Map(
+  ((wallStillsJson as { items?: { seriesId: string; workId: string; url: string }[] }).items || [])
+    .filter((item) => item.url && item.workId)
+    .map((item) => [`${item.seriesId}:${item.workId}`, item.url] as const),
+);
+
+function viewStillBases(work: ExploreWork): string[] {
+  const out: string[] = [];
+  const push = (url?: string | null) => {
+    if (!url || !hangableStill(url) || out.includes(url)) return;
+    out.push(url);
+  };
+  if (work.motionUrl && /\.gif(\?|$)/i.test(work.motionUrl)) push(work.motionUrl);
+  push(wallStillByWork.get(`${work.seriesId}:${work.id}`));
+  const feature = getFeatureCacheItems().find(
+    (item) => item.workId === work.id && item.seriesId === work.seriesId,
+  );
+  push(feature?.featureUrl);
+  push(stillMasterUrl(work));
+  push(work.originCoverUrl);
+  push(work.coverUrl);
+  return out;
+}
+
+/**
+ * Pictures for the wall, in the order to try them.
+ * CDN files and pictures that live on this site. Arweave masters stay out of the hang.
+ */
+export function viewStillSources(work: ExploreWork): string[] {
+  return viewStillBases(work).map((url) =>
+    /\.gif(\?|$)/i.test(url) ? url : theatreStillUrl(url, FIT_LONG_EDGE) || url,
+  );
 }
 
 /** Prefer preview / poster stills over origin masters for UI chrome */

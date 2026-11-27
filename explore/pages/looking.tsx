@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Head from 'next/head';
 import type { ExploreWork } from '../config/catalog';
 import { collectorFor, type CollectorProfile } from '../lib/collectors';
+import { useAfterglowUnlocked, useReleaseTick } from '../lib/afterglowLock';
 import { asTheatreWork, exploreCatalogue, type GardenToken } from '../lib/gardenWorks';
 import { lookingStillUrl } from '../lib/lookingStill';
 import { catalogueThumbUrl } from '../lib/mediaUrl';
@@ -28,7 +29,9 @@ function lookingOrigin() {
 }
 
 export default function LookingPage() {
-  const catalog = useMemo(() => exploreCatalogue(), []);
+  const afterglowOpen = useAfterglowUnlocked();
+  const releaseTick = useReleaseTick();
+  const catalog = useMemo(() => exploreCatalogue(), [afterglowOpen, releaseTick]);
   const [wallet, setWallet] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [status, setStatus] = useState<'idle' | 'resolving' | 'loading' | 'ready' | 'empty' | 'error'>('idle');
@@ -54,9 +57,11 @@ export default function LookingPage() {
     return out;
   }, [payload, catalog]);
 
-  const loadGarden = useCallback(async (address: string) => {
-    setStatus('loading');
-    setNote('Opening the garden…');
+  const loadGarden = useCallback(async (address: string, quiet = false) => {
+    if (!quiet) {
+      setStatus('loading');
+      setNote('Opening the garden…');
+    }
     try {
       const res = await fetch(`/api/garden?wallet=${encodeURIComponent(address)}`);
       const data = (await res.json()) as GardenPayload;
@@ -116,6 +121,17 @@ export default function LookingPage() {
     }
     if (fromQuery) void resolveCode(fromQuery);
   }, [loadGarden, resolveCode]);
+
+  const revealedGarden = useRef(false);
+  useEffect(() => {
+    if (!afterglowOpen || !wallet || revealedGarden.current) return;
+    revealedGarden.current = true;
+    const delay = Math.floor(Math.random() * 20_000);
+    const id = window.setTimeout(() => {
+      void loadGarden(wallet, true);
+    }, delay);
+    return () => window.clearTimeout(id);
+  }, [afterglowOpen, wallet, loadGarden]);
 
   useEffect(() => {
     if (!wallet) {
@@ -227,12 +243,12 @@ export default function LookingPage() {
         <title>Looking Room · Nikxname</title>
         <meta name="robots" content={ROBOTS} />
         <meta name="googlebot" content={ROBOTS} />
-        <meta name="description" content="A room for looking. Private." key="description" />
+        <meta name="description" content="A room for looking, and for sitting with the art." key="description" />
         <meta property="og:title" content="Looking Room" key="og-title" />
-        <meta property="og:description" content="A room for looking. Private." key="og-desc" />
+        <meta property="og:description" content="A room for looking, and for sitting with the art." key="og-desc" />
         <meta property="og:url" content="https://explore.nikxart.xyz/looking" key="og-url" />
         <meta name="twitter:title" content="Looking Room" key="twitter-title" />
-        <meta name="twitter:description" content="A room for looking. Private." key="twitter-desc" />
+        <meta name="twitter:description" content="A room for looking, and for sitting with the art." key="twitter-desc" />
       </Head>
 
       <div className="ex ex-looking">
@@ -241,7 +257,7 @@ export default function LookingPage() {
             <p className="ex-looking-kicker">Television</p>
             <h1 className="ex-looking-title">The Looking Room</h1>
             <p className="ex-looking-quiet">
-              This room is for looking. Buying and hanging happen on a phone or computer.
+              A room for looking, and for sitting with the art.
             </p>
             <div className="ex-looking-slots" aria-label="Pairing code">
               {Array.from({ length: 4 }, (_, i) => (
@@ -331,7 +347,7 @@ export default function LookingPage() {
               })}
             </div>
             <p className="ex-looking-quiet ex-looking-foot">
-              This room is for looking. Buying and hanging happen on a phone or computer.
+              A room for looking, and for sitting with the art.
             </p>
           </section>
         )}

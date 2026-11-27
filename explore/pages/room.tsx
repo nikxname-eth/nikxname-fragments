@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 import { MaisonStage } from '../components/MaisonStage';
+import { useAfterglowUnlocked, useReleaseTick } from '../lib/afterglowLock';
 import { exploreCatalogue } from '../lib/gardenWorks';
 import type { MaisonPage } from '../lib/maison/types';
 
@@ -12,7 +13,9 @@ function slugFromPath(path: string): string | null {
 }
 
 export default function RoomPage() {
-  const catalog = useMemo(() => exploreCatalogue(), []);
+  const afterglowOpen = useAfterglowUnlocked();
+  const releaseTick = useReleaseTick();
+  const catalog = useMemo(() => exploreCatalogue(), [afterglowOpen, releaseTick]);
   const [page, setPage] = useState<MaisonPage | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'locked' | 'missing'>('loading');
 

@@ -38,6 +38,14 @@ export const COLLECTORS: CollectorProfile[] = [
     lead: 'Works held, chosen, and hung in their own time.',
     admin: true,
   },
+  {
+    id: 'eyequeen',
+    address: '0x38f55f77ce4087e1c3fbf4873fec69f2a2c2037e',
+    name: 'Eyequeen',
+    title: 'Collector',
+    kicker: 'A private garden',
+    lead: 'Works held, chosen, and hung in their own time.',
+  },
 ];
 
 /** Realm prefix. The signed payload is dated — see atelierAuth.atelierMessageNow(). */

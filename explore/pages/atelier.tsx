@@ -12,6 +12,7 @@ import { AtelierSound } from '../components/AtelierSound';
 import { Archivery } from '../components/Archivery';
 import { MaisonDesk } from '../components/MaisonDesk';
 import { ReviewHang } from '../components/ReviewHang';
+import { ThemeGlyph } from '../components/Marks';
 
 type Eth = {
   request: (args: { method: string; params?: unknown[] }) => Promise<unknown>;
@@ -53,8 +54,9 @@ export default function AtelierPage() {
   const [status, setStatus] = useState<'locked' | 'loading' | 'ready' | 'saving' | 'error'>('locked');
   const [note, setNote] = useState('');
   const [updatedAt, setUpdatedAt] = useState('');
-  const [panel, setPanel] = useState<'book' | 'desk' | 'assets' | 'review' | 'maison'>('desk');
+  const [panel, setPanel] = useState<'book' | 'desk' | 'assets' | 'review' | 'maison' | 'notes'>('desk');
   const [pulling, setPulling] = useState(false);
+  const [arrival, setArrival] = useState('');
 
   const admin = isAtelierAdmin(wallet);
 
@@ -149,6 +151,14 @@ export default function AtelierPage() {
   };
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const subject = params.get('subject');
+    if (subject) setArrival(subject);
+    const asked = params.get('panel');
+    if (asked === 'desk' || asked === 'notes' || asked === 'book') setPanel(asked);
+  }, []);
+
+  useEffect(() => {
     const eth = (window as unknown as { ethereum?: Eth }).ethereum;
     if (!eth) return;
     void eth.request({ method: 'eth_accounts' }).then((accs) => {
@@ -161,6 +171,7 @@ export default function AtelierPage() {
     <>
       <Head>
         <title>Atelier · Nikxname</title>
+        <meta property="og:title" content="Atelier · Nikxname" key="og-title" />
         <meta name="robots" content="noindex" />
       </Head>
       <div className={`ex ex-atelier${dark ? '' : ' theme-light'}`}>
@@ -169,10 +180,17 @@ export default function AtelierPage() {
             <a className="ex-mark" href="https://nikxart.xyz">
               Nikxname
             </a>
-            <a className="ex-nav-link" href="/garden">
-              Garden
-            </a>
-
+            <nav className="ex-nav-links" aria-label="Primary">
+              <a className="ex-nav-link" href="/">
+                Explore
+              </a>
+              <a className="ex-nav-link ex-nav-who" href="/who">
+                Who?
+              </a>
+              <a className="ex-nav-link" href="/marche">
+                Marché
+              </a>
+            </nav>
           </div>
           <div className="ex-nav-right">
             <AtelierSound />
@@ -182,8 +200,11 @@ export default function AtelierPage() {
               onClick={() => setDark((v) => !v)}
               aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {dark ? '☀' : '☾'}
+              <ThemeGlyph dark={dark} />
             </button>
+            <a className="ex-nav-garden" href="/garden">
+              Garden
+            </a>
           </div>
         </header>
 
@@ -191,15 +212,18 @@ export default function AtelierPage() {
           <p className="ex-atelier-kicker">Private book</p>
           <h1 className="ex-atelier-title">Atelier</h1>
           <p className="ex-atelier-lead">
-            A card for each collector you know. The garden reads this book when they connect.
-            Pull collectors to load everyone who currently holds a Nikxname work — .eth names
-            included when they have one.
+            A card for each collector.
+            <br />
+            The Garden reads it when they connect.
+            <br />
+            Pull collectors to load every holder.. .eth names included.
           </p>
           {status === 'locked' || status === 'error' ? (
             <button type="button" className="ex-garden-enter" onClick={() => void connect()}>
               {admin ? 'Sign to open' : 'Enter with wallet'}
             </button>
           ) : null}
+          {arrival ? <p className="ex-atelier-lead">From Burnout · {arrival}</p> : null}
           {note ? <p className="ex-atelier-note">{note}</p> : null}
         </section>
 
@@ -255,6 +279,17 @@ export default function AtelierPage() {
                   Maison
                 </button>
               ) : null}
+              {isArtistWallet(wallet) ? (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={panel === 'notes'}
+                  className={`ex-atelier-tab${panel === 'notes' ? ' is-on' : ''}`}
+                  onClick={() => setPanel('notes')}
+                >
+                  Notes
+                </button>
+              ) : null}
             </div>
             {panel === 'desk' && wallet && signature ? (
               <AtelierDesk wallet={wallet} signature={signature} readOnly={!isArtistWallet(wallet)} />
@@ -262,6 +297,8 @@ export default function AtelierPage() {
               <ReviewHang />
             ) : panel === 'maison' && isArtistWallet(wallet) && wallet && signature ? (
               <MaisonDesk wallet={wallet} signature={signature} />
+            ) : panel === 'notes' && isArtistWallet(wallet) && wallet && signature ? (
+              <DeskNotes wallet={wallet} signature={signature} />
             ) : panel === 'book' ? (
             <>
             <div className="ex-atelier-toolbar">
@@ -393,6 +430,56 @@ export default function AtelierPage() {
         )}
       </div>
     </>
+  );
+}
+
+type DeskNote = {
+  id: string;
+  at: string;
+  wallet?: string;
+  works: { id: string; title: string; series: string }[];
+  amount?: string;
+  message: string;
+};
+
+function DeskNotes({ wallet, signature }: { wallet: string; signature: string }) {
+  const [notes, setNotes] = useState<DeskNote[]>([]);
+  const [err, setErr] = useState('');
+
+  useEffect(() => {
+    let gone = false;
+    void (async () => {
+      try {
+        const res = await fetch('/api/desk', { headers: atelierAuthHeaders(wallet, signature) });
+        const data = (await res.json()) as { ok?: boolean; notes?: DeskNote[] };
+        if (gone) return;
+        if (!res.ok || !data.ok) setErr('Could not read notes.');
+        else setNotes(data.notes || []);
+      } catch {
+        if (!gone) setErr('Could not read notes.');
+      }
+    })();
+    return () => {
+      gone = true;
+    };
+  }, [wallet, signature]);
+
+  if (err) return <p className="ex-atelier-note">{err}</p>;
+  if (!notes.length) return <p className="ex-atelier-meta">No notes.</p>;
+  return (
+    <div className="ex-desk-notes">
+      {notes.map((note) => (
+        <article key={note.id}>
+          <h2>{note.works.map((work) => work.title).join(', ')}</h2>
+          <p>
+            {note.amount ? `${note.amount} · ` : ''}
+            {note.wallet ? `${note.wallet.slice(0, 6)}…${note.wallet.slice(-4)} · ` : ''}
+            {new Date(note.at).toLocaleString()}
+          </p>
+          <p>{note.message}</p>
+        </article>
+      ))}
+    </div>
   );
 }
 

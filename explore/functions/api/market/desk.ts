@@ -1,4 +1,5 @@
 import { ARTIST_MINT_WALLET } from '../../../lib/collectors';
+import { holdingsPulse } from '../garden';
 import { findNikxContract } from '../../../lib/contracts';
 import { listingFamily } from '../../../lib/listingFamily';
 import { formatEther } from 'viem';
@@ -6,17 +7,22 @@ import { readFlags, readIndex, readOrder, KEYS, type Kv } from '../../../lib/mar
 import { parseComponents } from '../../../lib/seaport/codec';
 import { nftFromListing } from '../../../lib/seaport/validate';
 
-type Env = { GARDEN_EGG?: Kv };
+type Env = { GARDEN_EGG?: Kv; RASTER_API_KEY?: string };
+
+type DeskCache = { pulse?: string; payload?: { ok?: boolean } };
+
+function pulseTrusted(pulse: string) {
+  return Boolean(pulse) && !pulse.startsWith('e-1') && !pulse.includes('|b-1');
+}
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Cache-Control': 'public, max-age=15',
 };
 
-function json(data: unknown, status = 200) {
+function json(data: unknown, status = 200, cache = 'public, max-age=15') {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', ...CORS },
+    headers: { 'Content-Type': 'application/json', ...CORS, 'Cache-Control': cache },
   });
 }
 
@@ -35,15 +41,25 @@ type GardenToken = {
 
 export const onRequestGet = async (context: { request: Request; env: Env }) => {
   const kv = context.env.GARDEN_EGG;
+  const url = new URL(context.request.url);
+  const fresh = url.searchParams.get('fresh') === '1' || url.searchParams.has('t');
   const flags = await readFlags(kv);
+  let pulse = '';
   try {
-    const cached = kv ? await kv.get(KEYS.desk) : null;
-    if (cached) {
-      const parsed = JSON.parse(cached) as { ok?: boolean };
-      if (parsed?.ok) return json(parsed);
-    }
+    pulse = await holdingsPulse(ARTIST_MINT_WALLET, context.env.RASTER_API_KEY);
   } catch {
-    /* rebuild */
+    pulse = '';
+  }
+  if (kv && !fresh && pulseTrusted(pulse)) {
+    try {
+      const cached = await kv.get(KEYS.desk);
+      if (cached) {
+        const parsed = JSON.parse(cached) as DeskCache;
+        if (parsed.pulse === pulse && parsed.payload?.ok) return json(parsed.payload);
+      }
+    } catch {
+      /* rebuild when holdings moved */
+    }
   }
 
   const origin = new URL(context.request.url).origin;
@@ -145,12 +161,12 @@ export const onRequestGet = async (context: { request: Request; env: Env }) => {
     standardsReady: flags.standardsReady,
     policies: index.policies || [],
   };
-  if (kv) {
+  if (kv && pulseTrusted(pulse)) {
     try {
-      await kv.put(KEYS.desk, JSON.stringify(payload), { expirationTtl: 30 });
+      await kv.put(KEYS.desk, JSON.stringify({ pulse, payload } satisfies DeskCache), { expirationTtl: 120 });
     } catch {
       /* ignore */
     }
   }
-  return json(payload);
+  return json(payload, 200, fresh ? 'no-store' : 'public, max-age=15');
 };

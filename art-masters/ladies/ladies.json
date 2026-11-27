@@ -1,0 +1,182 @@
+{
+  "ear-mono": {
+    "pose": "ear",
+    "palette": "mono",
+    "w": 8000,
+    "h": 8000,
+    "v": "6f9c2e8c",
+    "srcHash": "ad1975c72d44a08d06703299fafa5138ffacc00a",
+    "look": "a1611720"
+  },
+  "ear-blush": {
+    "pose": "ear",
+    "palette": "blush",
+    "w": 8000,
+    "h": 8000,
+    "v": "5724e75a",
+    "srcHash": "6209fb37c091aff0864db29678141cd6497e6f6c",
+    "look": "a73d5904"
+  },
+  "ear-noir": {
+    "pose": "ear",
+    "palette": "noir",
+    "w": 8000,
+    "h": 8000,
+    "v": "52513317",
+    "srcHash": "1a1aa09e0632c6e93556d1f9b8363cd6b5395e5f",
+    "look": "b9f31fce"
+  },
+  "ear-rouge": {
+    "pose": "ear",
+    "palette": "rouge",
+    "w": 8000,
+    "h": 8000,
+    "v": "6f1f5ca5",
+    "srcHash": "b12a44af167bef5da426292d849fb1c108e888cb",
+    "look": "fec07f71"
+  },
+  "ear-blanc": {
+    "pose": "ear",
+    "palette": "blanc",
+    "w": 8000,
+    "h": 8000,
+    "v": "01d41ff1",
+    "srcHash": "c7ac76a8da44800cef7861a5b06a79df0230791d",
+    "look": "6c35cd91"
+  },
+  "cheek-mono": {
+    "pose": "cheek",
+    "palette": "mono",
+    "w": 8000,
+    "h": 8000,
+    "v": "f737e746",
+    "srcHash": "ae26400dfd916fcb70917a4ac860385d3ecfb43c",
+    "look": "a4a2cae0"
+  },
+  "cheek-blush": {
+    "pose": "cheek",
+    "palette": "blush",
+    "w": 8000,
+    "h": 8000,
+    "v": "0fd1ade7",
+    "srcHash": "e7f410e0c0422b404f0136ef835f16acf83bc705",
+    "look": "36f59392"
+  },
+  "cheek-noir": {
+    "pose": "cheek",
+    "palette": "noir",
+    "w": 8000,
+    "h": 8000,
+    "v": "08085fdb",
+    "srcHash": "f4ea8949c18c400aa48dcb3af3ff5cdd45205aa7",
+    "look": "a9e2c096"
+  },
+  "cheek-rouge": {
+    "pose": "cheek",
+    "palette": "rouge",
+    "w": 8000,
+    "h": 8000,
+    "v": "7da5c73d",
+    "srcHash": "c86e9a6aac054f1179d7ea0df84646a84e2f6547",
+    "look": "fce9bb2c"
+  },
+  "cheek-blanc": {
+    "pose": "cheek",
+    "palette": "blanc",
+    "w": 8000,
+    "h": 8000,
+    "v": "e65e1383",
+    "srcHash": "1e427e7155d7d3251812dcf7b9ccce7ce0bb16c8",
+    "look": "880777e7"
+  },
+  "lips-mono": {
+    "pose": "lips",
+    "palette": "mono",
+    "w": 8000,
+    "h": 8000,
+    "v": "d768ef6d",
+    "srcHash": "370a6a6a8d07d4fe1238e5aed2be048c9f2ecc3a",
+    "look": "36a4e642"
+  },
+  "lips-blush": {
+    "pose": "lips",
+    "palette": "blush",
+    "w": 8000,
+    "h": 8000,
+    "v": "8a4afb84",
+    "srcHash": "09e1773f0e806b7804dcc27afa7c96ce8073cdf5",
+    "look": "09b4fb20"
+  },
+  "lips-noir": {
+    "pose": "lips",
+    "palette": "noir",
+    "w": 8000,
+    "h": 8000,
+    "v": "907bc10e",
+    "srcHash": "88bc0765eaaf03d98d9cb9d06675df60ebaafd02",
+    "look": "22d51d9e"
+  },
+  "lips-rouge": {
+    "pose": "lips",
+    "palette": "rouge",
+    "w": 8000,
+    "h": 8000,
+    "v": "e1b24d36",
+    "srcHash": "3fd5e850b158dde71b7ca05f7296aa3e89c03586",
+    "look": "47b3772f"
+  },
+  "lips-blanc": {
+    "pose": "lips",
+    "palette": "blanc",
+    "w": 8000,
+    "h": 8000,
+    "v": "fe653e2f",
+    "srcHash": "ce3391f9c5f29d97617385665db7324b5e905f6e",
+    "look": "072844d0"
+  },
+  "eye-mono": {
+    "pose": "eye",
+    "palette": "mono",
+    "w": 8000,
+    "h": 8000,
+    "v": "8319bf1c",
+    "srcHash": "53dcd074ee880e67558a93914d08aff104608a1a",
+    "look": "df66e307"
+  },
+  "eye-blush": {
+    "pose": "eye",
+    "palette": "blush",
+    "w": 8000,
+    "h": 8000,
+    "v": "93f159b4",
+    "srcHash": "d4587fb780253ef6799e5f51f51923f033c28caa",
+    "look": "1e71dd2e"
+  },
+  "eye-noir": {
+    "pose": "eye",
+    "palette": "noir",
+    "w": 8000,
+    "h": 8000,
+    "v": "50682e3c",
+    "srcHash": "f7aaea84e16472b9f2041609dba54aff7801cd4d",
+    "look": "c795ac8a"
+  },
+  "eye-rouge": {
+    "pose": "eye",
+    "palette": "rouge",
+    "w": 8000,
+    "h": 8000,
+    "v": "59b0a7e4",
+    "srcHash": "3ece6d2f0e9c90481acb2fd1f8e9259b7df362d9",
+    "look": "79a9d6b8"
+  },
+  "eye-blanc": {
+    "pose": "eye",
+    "palette": "blanc",
+    "w": 8000,
+    "h": 8000,
+    "v": "75a7fe58",
+    "srcHash": "b9becb993a4a3a85cb3bc7ab7dc6785dfe5ee45e",
+    "look": "3581f028"
+  }
+}

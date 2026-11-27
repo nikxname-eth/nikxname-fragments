@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { lookStages, type LookStages } from '../lib/mediaUrl';
+import { SquaresIcon, TriptychSet } from './TriptychSet';
 
 type View = { x: number; y: number; scale: number };
 type Pt = { x: number; y: number };
@@ -8,14 +10,41 @@ type Props = {
   alt: string;
   title?: string;
   onClose: () => void;
+  onPrev?: () => void;
+  onNext?: () => void;
   nav?: ReactNode;
   hint?: string;
   poster?: string;
+  /** Will It.. only. Absent on every other look viewer. */
+  setView?: {
+    start?: boolean;
+    sources: string[];
+    labels: string[];
+    onPick: (index: number) => void;
+  };
+  /** The Ladies only. Absent on Theatre and every other look. */
+  ladies?: boolean;
+  from?: { left: number; top: number; width: number; height: number } | null;
 };
+
+function prefersReduced() {
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function stagesFor(src: string): LookStages | null {
+  if (isVideoSrc(src)) return null;
+  return lookStages(src);
+}
 
 function isVideoSrc(src: string) {
   return /\.(mp4|webm|mov)(\?|$)/i.test(src);
 }
+
+/** Theatre moulding around a Ladies still: 1px border, 15/14/15/16 frame pad, 8px mat. */
+const LADY_FRAME_X = 48;
+const LADY_FRAME_Y = 48;
+const LADY_FRAME_LEFT = 24;
+const LADY_FRAME_TOP = 23;
 
 function dist(a: Pt, b: Pt) {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -25,7 +54,10 @@ function mid(a: Pt, b: Pt): Pt {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Props) {
+type Cover = { url: string; w: number; h: number; scale: number };
+
+export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint, poster, setView: triptych, ladies = false, from = null }: Props) {
+  const [setOn, setSetOn] = useState(Boolean(triptych?.start));
   const stageRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -34,10 +66,43 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
   const ptsRef = useRef(new Map<number, Pt>());
   const pinchRef = useRef<{ dist: number; view: View } | null>(null);
   const dragRef = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
+  const swipeRef = useRef<{ x: number; y: number; fit: boolean } | null>(null);
+  const stages = stagesFor(src);
+  const stepped = Boolean(stages);
   const [view, setView] = useState<View>(viewRef.current);
   const [loaded, setLoaded] = useState(false);
   const [fitScale, setFitScale] = useState(0.2);
   const [nat, setNat] = useState({ w: 5000, h: 5000 });
+  const [shown, setShown] = useState(() => stagesFor(src)?.fit || src);
+  const [cover, setCover] = useState<Cover | null>(null);
+  const [coverOn, setCoverOn] = useState(false);
+  const [fullWait, setFullWait] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [quiet, setQuiet] = useState(false);
+  const [pinchDone, setPinchDone] = useState(false);
+  const [pinchOn] = useState(() => {
+    if (!ladies || typeof sessionStorage === 'undefined') return false;
+    try {
+      if (sessionStorage.getItem('ladies-observe-pinch')) return false;
+      sessionStorage.setItem('ladies-observe-pinch', '1');
+      return true;
+    } catch {
+      return false;
+    }
+  });
+  const natRef = useRef(nat);
+  const holdFit = useRef(false);
+  const fullAsked = useRef(false);
+  const midAsked = useRef(false);
+  const coverRef = useRef<Cover | null>(null);
+  const grew = useRef(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const quietTimer = useRef(0);
+  const fullWaitRef = useRef(false);
+  natRef.current = nat;
+  coverRef.current = cover;
+  fullWaitRef.current = fullWait;
 
   const commit = useCallback((next: View) => {
     viewRef.current = next;
@@ -63,6 +128,18 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
     const stage = stageRef.current;
     const { nw, nh } = size();
     if (!stage || !nw) return viewRef.current;
+    if (ladies) {
+      const short = Math.min(stage.clientWidth, stage.clientHeight);
+      const target = short * 0.87;
+      const outerW = nw + LADY_FRAME_X;
+      const outerH = nh + LADY_FRAME_Y;
+      const s = Math.min(target / outerW, target / outerH, 1);
+      return {
+        x: (stage.clientWidth - outerW * s) / 2 + LADY_FRAME_LEFT * s,
+        y: (stage.clientHeight - outerH * s) / 2 + LADY_FRAME_TOP * s,
+        scale: s,
+      };
+    }
     const pad = 16;
     const s = Math.min((stage.clientWidth - pad) / nw, (stage.clientHeight - pad) / nh);
     return {
@@ -70,7 +147,7 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
       y: (stage.clientHeight - nh * s) / 2,
       scale: s,
     };
-  }, [size]);
+  }, [size, ladies]);
 
   const actualView = useCallback((): View => {
     const stage = stageRef.current;
@@ -84,8 +161,8 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
   }, [size]);
 
   const clampScale = useCallback(
-    (s: number) => Math.min(2, Math.max(fitScale * 0.98, s)),
-    [fitScale],
+    (s: number) => Math.min(ladies ? 1 : 2, Math.max(fitScale * 0.98, s)),
+    [fitScale, ladies],
   );
 
   const zoomAt = useCallback(
@@ -115,6 +192,7 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
         onClose();
         return;
       }
+      if (setOn) return;
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         commit(fitView());
@@ -125,8 +203,17 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
         commit(actualView());
         return;
       }
-      const zoomed = viewRef.current.scale > fitScale * 1.04;
-      if (!zoomed) return;
+      const zoomed = viewRef.current.scale > fitScale * 1.06;
+      if (!zoomed) {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          onPrev?.();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          onNext?.();
+        }
+        return;
+      }
       const step = 80;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
@@ -147,20 +234,160 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
       document.body.style.overflow = prev;
       document.removeEventListener('keydown', onKey);
     };
-  }, [onClose, commit, fitView, actualView, fitScale]);
+  }, [onClose, onPrev, onNext, commit, fitView, actualView, fitScale, setOn]);
 
   useEffect(() => {
     setLoaded(false);
+    setArmed(false);
+    fullAsked.current = false;
+    midAsked.current = false;
+    setFullWait(false);
+    setCover(null);
+    setCoverOn(false);
+    setShown(stagesFor(src)?.fit || src);
+    if (grew.current) setOpening(false);
     viewRef.current = { x: 0, y: 0, scale: 1 };
     setView(viewRef.current);
   }, [src]);
 
+  const beginCover = useCallback((url: string, w: number, h: number) => {
+    const old = natRef.current;
+    const cur = viewRef.current;
+    const scale = old.w ? cur.scale * (old.w / w) : cur.scale;
+    const next = { url, w, h, scale };
+    coverRef.current = next;
+    setCoverOn(false);
+    setCover(next);
+  }, []);
+
+  const finishCover = useCallback(() => {
+    const current = coverRef.current;
+    if (!current) return;
+    holdFit.current = true;
+    setNat({ w: current.w, h: current.h });
+    commit({ x: viewRef.current.x, y: viewRef.current.y, scale: current.scale });
+    setShown(current.url);
+    coverRef.current = null;
+    setCover(null);
+    setCoverOn(false);
+    setFullWait(false);
+  }, [commit]);
+
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || !stages || midAsked.current || fullAsked.current) return;
+    if (ladies && opening) return;
+    const mid = stages.mid;
+    midAsked.current = true;
+    let dead = false;
+    const img = new Image();
+    img.onload = () => {
+      if (dead || fullAsked.current || !img.naturalWidth) return;
+      beginCover(mid, img.naturalWidth, img.naturalHeight);
+    };
+    img.src = mid;
+    return () => {
+      dead = true;
+    };
+  }, [loaded, stages, beginCover, ladies, opening]);
+
+  const requestFull = useCallback(() => {
+    if (!stages || fullAsked.current || shown === stages.full) return;
+    const full = stages.full;
+    fullAsked.current = true;
+    setFullWait(true);
+    const img = new Image();
+    img.onload = () => {
+      if (!img.naturalWidth) {
+        setFullWait(false);
+        return;
+      }
+      beginCover(full, img.naturalWidth, img.naturalHeight);
+    };
+    img.onerror = () => setFullWait(false);
+    img.src = full;
+  }, [stages, shown, beginCover]);
+
+  useEffect(() => {
+    if (!loaded || ladies) return;
     const next = fitView();
     setFitScale(next.scale);
+    if (holdFit.current) {
+      holdFit.current = false;
+      setArmed(true);
+      return;
+    }
     commit(next);
-  }, [loaded, fitView, commit]);
+    setArmed(true);
+  }, [loaded, fitView, commit, ladies]);
+
+  useLayoutEffect(() => {
+    if (!loaded || !ladies) return;
+    const next = fitView();
+    setFitScale(next.scale);
+    if (holdFit.current) {
+      holdFit.current = false;
+      setArmed(true);
+      return;
+    }
+    if (!grew.current) {
+      grew.current = true;
+      const stage = stageRef.current;
+      const { nw, nh } = size();
+      if (!prefersReduced() && from && stage && nw && nh) {
+        const box = stage.getBoundingClientRect();
+        const s0 = Math.min(from.width / nw, from.height / nh, 1);
+        commit({
+          x: from.left - box.left + (from.width - nw * s0) / 2,
+          y: from.top - box.top + (from.height - nh * s0) / 2,
+          scale: s0,
+        });
+        setOpening(true);
+        setArmed(true);
+        const raf = window.requestAnimationFrame(() => commit(fitView()));
+        const done = window.setTimeout(() => setOpening(false), 430);
+        return () => {
+          window.cancelAnimationFrame(raf);
+          window.clearTimeout(done);
+        };
+      }
+    }
+    commit(next);
+    setArmed(true);
+  }, [loaded, ladies, fitView, commit, from, size]);
+
+  useEffect(() => {
+    if (!armed || !loaded || !stages || fullAsked.current || shown === stages.full) return;
+    if (view.scale < fitScale * 1.5) return;
+    requestFull();
+  }, [armed, loaded, stages, shown, view.scale, fitScale, requestFull]);
+
+  const settle = useCallback((ms: number) => {
+    window.clearTimeout(quietTimer.current);
+    setQuiet(false);
+    if (!ladies || prefersReduced() || fullWaitRef.current) return;
+    quietTimer.current = window.setTimeout(() => setQuiet(true), ms);
+  }, [ladies]);
+
+  useEffect(() => {
+    if (!ladies) return;
+    closeRef.current?.focus();
+    settle(3000);
+    return () => window.clearTimeout(quietTimer.current);
+  }, [ladies, settle]);
+
+  useEffect(() => {
+    if (!ladies || !fullWait) return;
+    window.clearTimeout(quietTimer.current);
+    setQuiet(false);
+    return () => {
+      if (prefersReduced()) return;
+      quietTimer.current = window.setTimeout(() => setQuiet(true), 2500);
+    };
+  }, [fullWait, ladies]);
+
+  useEffect(() => {
+    if (quiet) setPinchDone(true);
+  }, [quiet]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -201,6 +428,11 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
       vx: viewRef.current.x,
       vy: viewRef.current.y,
     };
+    swipeRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      fit: viewRef.current.scale <= fitScale * 1.06,
+    };
   };
 
   const onPointerMove = (e: React.PointerEvent) => {
@@ -228,6 +460,12 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
     }
     const drag = dragRef.current;
     if (!drag) return;
+    const swipe = swipeRef.current;
+    if (swipe?.fit) {
+      const dx = e.clientX - swipe.x;
+      const dy = e.clientY - swipe.y;
+      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) return;
+    }
     commit({
       ...viewRef.current,
       x: drag.vx + (e.clientX - drag.x),
@@ -236,9 +474,21 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
   };
 
   const onPointerUp = (e: React.PointerEvent) => {
+    const swipe = swipeRef.current;
+    const last = ptsRef.current.size <= 1;
+    const wasPinch = Boolean(pinchRef.current);
     ptsRef.current.delete(e.pointerId);
     if (ptsRef.current.size < 2) pinchRef.current = null;
     if (ptsRef.current.size === 0) dragRef.current = null;
+    if (last && swipe?.fit && !wasPinch) {
+      const dx = e.clientX - swipe.x;
+      const dy = e.clientY - swipe.y;
+      if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        if (dx < 0) onNext?.();
+        else onPrev?.();
+      }
+    }
+    swipeRef.current = null;
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -248,24 +498,64 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
   };
 
   const atActual = Math.abs(view.scale - 1) < 0.03;
+  const zoomedOut = view.scale <= fitScale * 1.06;
+  const frameOn = !(fitScale > 0 && view.scale > fitScale * 1.02);
   const pct = Math.round(view.scale * 100);
+  const showPinch = ladies && pinchOn && !pinchDone;
+  const hintText = fullWait
+    ? 'Loading full resolution…'
+    : showPinch
+      ? 'Pinch to look closer..'
+      : `${pct}% · ${hint || 'drag to move · pinch or scroll to zoom · 100% is true size'}`;
+  const lookClass = [
+    'ex-look',
+    setOn && triptych ? 'is-set' : '',
+    ladies ? 'is-ladies' : '',
+    ladies && opening ? 'is-opening' : '',
+    ladies && quiet ? 'is-quiet' : '',
+  ].filter(Boolean).join(' ');
 
   return (
-    <div className="ex-look" role="dialog" aria-modal="true" aria-label={alt}>
+    <div
+      className={lookClass}
+      role="dialog"
+      aria-modal="true"
+      aria-label={alt}
+      onPointerDown={() => {
+        if (ladies) settle(2500);
+      }}
+    >
       <div className="ex-look-bar">
-        <p className="ex-look-title">{title || alt}</p>
+        <p className="ex-look-title">{setOn && triptych ? 'Will It.. · All three' : title || alt}</p>
         <div className="ex-look-tools">
-          <button type="button" onClick={() => commit(fitView())}>
+          {triptych ? (
+            <button
+              type="button"
+              className={`ex-set-toggle${setOn ? ' is-on' : ''}`}
+              aria-pressed={setOn}
+              aria-label={setOn ? 'Single' : 'All three'}
+              onClick={() => setSetOn((v) => !v)}
+            >
+              <SquaresIcon />
+              <span className="ex-set-toggle-label">{setOn ? 'Single' : 'All three'}</span>
+            </button>
+          ) : null}
+          <button type="button" className="ex-look-zoom" onClick={() => commit(fitView())}>
             Fit
           </button>
           <button
             type="button"
-            className={atActual ? 'is-on' : ''}
+            className={`ex-look-zoom${atActual ? ' is-on' : ''}`}
             onClick={() => commit(actualView())}
           >
             100%
           </button>
-          <button type="button" className="ex-look-close" onClick={onClose} aria-label="Close">
+          {stages && shown !== stages.full ? (
+            <button type="button" onClick={requestFull}>
+              Full
+            </button>
+          ) : null}
+          <button ref={closeRef} type="button" className="ex-look-close" onClick={onClose} aria-label="Close">
             ✕
           </button>
         </div>
@@ -305,17 +595,49 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
               opacity: loaded ? 1 : 0,
             }}
           />
+        ) : ladies ? (
+          <div
+            className="ex-look-piece"
+            style={{
+              width: nat.w,
+              height: nat.h,
+              transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+              opacity: loaded ? 1 : 0,
+            }}
+          >
+            <div className={`ex-theatre-canvas ex-arrange-frame${frameOn ? '' : ' is-off'}`} aria-hidden="true">
+              <div className="ex-arrange-mat" />
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              ref={imgRef}
+              src={stepped ? shown : src}
+              alt={alt}
+              draggable={false}
+              decoding="async"
+              onLoad={() => {
+                const img = imgRef.current;
+                if (img?.naturalWidth && (!stepped || !loaded)) {
+                  setNat({ w: img.naturalWidth, h: img.naturalHeight });
+                }
+                setLoaded(true);
+              }}
+              style={{ width: '100%', height: '100%' }}
+            />
+          </div>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             ref={imgRef}
-            src={src}
+            src={stepped ? shown : src}
             alt={alt}
             draggable={false}
             decoding="async"
             onLoad={() => {
               const img = imgRef.current;
-              if (img?.naturalWidth) setNat({ w: img.naturalWidth, h: img.naturalHeight });
+              if (img?.naturalWidth && (!stepped || !loaded)) {
+                setNat({ w: img.naturalWidth, h: img.naturalHeight });
+              }
               setLoaded(true);
             }}
             style={{
@@ -326,11 +648,108 @@ export function CanvasLook({ src, alt, title, onClose, nav, hint, poster }: Prop
             }}
           />
         )}
+        {cover ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={cover.url}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            decoding="async"
+            onLoad={(e) => {
+              setCoverOn(true);
+              const el = e.currentTarget;
+              const done = (ev?: TransitionEvent) => {
+                if (ev && ev.propertyName !== 'opacity') return;
+                finishCover();
+              };
+              el.addEventListener('transitionend', done, { once: true });
+              window.setTimeout(() => finishCover(), 260);
+            }}
+            style={{
+              width: cover.w,
+              height: cover.h,
+              zIndex: 1,
+              transform: `translate(${view.x}px, ${view.y}px) scale(${cover.scale})`,
+              opacity: coverOn ? 1 : 0,
+              transition: 'opacity 220ms ease',
+            }}
+          />
+        ) : null}
+        {!ladies && zoomedOut && onPrev ? (
+          <button
+            type="button"
+            className="ex-look-arrow is-prev"
+            aria-label="Previous work"
+            onPointerDown={(ev) => ev.stopPropagation()}
+            onClick={onPrev}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        ) : null}
+        {!ladies && zoomedOut && onNext ? (
+          <button
+            type="button"
+            className="ex-look-arrow is-next"
+            aria-label="Next work"
+            onPointerDown={(ev) => ev.stopPropagation()}
+            onClick={onNext}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        ) : null}
       </div>
+      {setOn && triptych ? (
+        <TriptychSet
+          look
+          cells={triptych.sources.map((src, i) => ({
+            src,
+            label: triptych.labels[i] || `Panel 0${i + 1}`,
+          }))}
+          onPick={(i) => {
+            setSetOn(false);
+            triptych.onPick(i);
+          }}
+        />
+      ) : null}
       {nav ? <div className="ex-look-nav">{nav}</div> : null}
-      <p className="ex-look-hint">
-        {pct}% · {hint || 'drag to move · pinch or scroll to zoom · 100% is true size'}
-      </p>
+      {ladies ? (
+        <div className="ex-look-dock">
+          <button
+            type="button"
+            className={`ex-look-arrow is-prev${zoomedOut && onPrev ? '' : ' is-slot'}`}
+            aria-label="Previous work"
+            aria-hidden={zoomedOut && onPrev ? undefined : true}
+            tabIndex={zoomedOut && onPrev ? 0 : -1}
+            onPointerDown={(ev) => ev.stopPropagation()}
+            onClick={zoomedOut && onPrev ? onPrev : undefined}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <p className="ex-look-hint">{hintText}</p>
+          <button
+            type="button"
+            className={`ex-look-arrow is-next${zoomedOut && onNext ? '' : ' is-slot'}`}
+            aria-label="Next work"
+            aria-hidden={zoomedOut && onNext ? undefined : true}
+            tabIndex={zoomedOut && onNext ? 0 : -1}
+            onPointerDown={(ev) => ev.stopPropagation()}
+            onClick={zoomedOut && onNext ? onNext : undefined}
+          >
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+              <path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
+      ) : (
+        <p className="ex-look-hint">{hintText}</p>
+      )}
     </div>
   );
 }

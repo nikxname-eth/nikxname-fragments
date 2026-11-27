@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /redeem
+
+Sitemap: https://explore.nikxart.xyz/sitemap.xml

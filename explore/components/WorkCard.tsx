@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import type { ExploreWork } from '../config/catalog';
+import { getSeriesById, type ExploreWork } from '../config/catalog';
 import { catalogueThumbUrl } from '../lib/mediaUrl';
 
 export function WorkCard({
@@ -9,18 +9,30 @@ export function WorkCard({
   isActive,
   compact,
   onSelect,
+  srcSet,
+  sizes,
+  width,
+  height,
+  loading,
 }: {
   work: ExploreWork;
   index: number;
   isActive?: boolean;
   compact?: boolean;
   onSelect: (w: ExploreWork) => void;
+  srcSet?: string;
+  sizes?: string;
+  width?: number;
+  height?: number;
+  loading?: 'eager' | 'lazy';
 }) {
   const primary = catalogueThumbUrl(work.coverUrl, 420) || work.coverUrl;
   const [src, setSrc] = useState(primary);
+  const [sharp, setSharp] = useState(true);
   useEffect(() => {
     setSrc(catalogueThumbUrl(work.coverUrl, 420) || work.coverUrl);
-  }, [work.coverUrl]);
+    setSharp(true);
+  }, [work.coverUrl, srcSet]);
 
   const fallback =
     work.originCoverUrl && work.originCoverUrl !== work.coverUrl
@@ -29,6 +41,7 @@ export function WorkCard({
         ? catalogueThumbUrl(work.mediaUrl, 420) || work.mediaUrl
         : undefined;
 
+  const collection = work.collectionLabel || getSeriesById(work.seriesId)?.label || 'Nikxname';
   const eager = compact ? index < 7 : index < 6;
   const motionSrc = work.motionUrl;
   const [armed, setArmed] = useState(false);
@@ -54,18 +67,24 @@ export function WorkCard({
         <img
           className="ex-card-still"
           src={src}
-          alt=""
-          loading={eager ? 'eager' : 'lazy'}
+          alt={`${work.title}, from ${collection}, by Nikxname`}
+          srcSet={sharp ? srcSet : undefined}
+          loading={loading ?? (eager ? 'eager' : 'lazy')}
           decoding="async"
-          fetchPriority={eager ? 'low' : undefined}
+          fetchPriority={loading == null && eager ? 'low' : undefined}
           sizes={
-            compact
+            sizes ??
+            (compact
               ? '(max-width: 720px) 30vw, 11vw'
-              : '(max-width: 640px) 45vw, (max-width: 1100px) 22vw, 180px'
+              : '(max-width: 640px) 45vw, (max-width: 1100px) 22vw, 180px')
           }
-          width={compact ? 280 : 420}
-          height={compact ? 280 : 420}
+          width={width ?? (compact ? 280 : 420)}
+          height={height ?? (compact ? 280 : 420)}
           onError={() => {
+            if (srcSet && sharp) {
+              setSharp(false);
+              return;
+            }
             if (fallback && src !== fallback) setSrc(fallback);
           }}
         />

@@ -74,32 +74,14 @@ export function ShareDownloads({ assets, filterable, defaultCollection = 'all' }
         >
           <span className="ex-share-trigger-line" />
           <span className="ex-share-trigger-inner">
-            Share the work
-            <svg
-              className={`ex-share-chevron${open ? ' is-open' : ''}`}
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-            >
-              <path
-                d="M6 9l6 6 6-6"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            Share the work {open ? '▾' : '▸'}
           </span>
           <span className="ex-share-trigger-line" />
         </button>
         <div className={`ex-share-drawer${open ? ' is-open' : ''}`} aria-hidden={!open}>
           <div className="ex-share-drawer-inner">
-            <p className="ex-share-intro">
-              Web-optimised files for Instagram, X, or sending to a friend. Video is Full HD —
-              1920 on the long edge, 24fps.
-            </p>
+            <p className="ex-share-intro">Web-sized files for X, Instagram or a friend.</p>
+            <p className="ex-share-intro">Video is the Full HD master, at its own frame rate.</p>
             {filterable && collections.length > 1 ? (
               <div className="ex-share-filters" role="tablist" aria-label="Collection">
                 <button
@@ -138,7 +120,7 @@ export function ShareDownloads({ assets, filterable, defaultCollection = 'all' }
                 >
                   <span>{asset.label}</span>
                   <span className="ex-share-tag-hint">
-                    {asset.kind === 'video' ? 'Full HD' : 'preview'}
+                    {asset.hiRes ? 'Hi-res' : asset.kind === 'video' || asset.fullHd ? 'Full HD' : 'preview'}
                   </span>
                 </button>
               ))}
@@ -180,7 +162,13 @@ export function ShareDownloads({ assets, filterable, defaultCollection = 'all' }
               <p className="ex-share-modal-title">{preview.label}</p>
               <p className="ex-share-modal-sub">
                 {preview.seriesLabel}
-                {preview.kind === 'video' ? ' · Full HD · 24fps' : ''}
+                {preview.hiRes
+                  ? ' · Hi-res'
+                  : preview.kind === 'video'
+                    ? ` · Full HD${preview.fps ? ` · ${preview.fps}fps` : ''}`
+                    : preview.fullHd
+                      ? ' · Full HD'
+                      : ''}
               </p>
               <div className={`ex-share-media${preview.kind === 'image' ? ' is-still' : ''}`}>
                 {preview.kind === 'video' ? (
@@ -206,9 +194,11 @@ export function ShareDownloads({ assets, filterable, defaultCollection = 'all' }
               >
                 {downloading
                   ? 'Preparing…'
-                  : preview.kind === 'video'
-                    ? 'Download Full HD'
-                    : 'Download'}
+                  : preview.hiRes
+                    ? 'Hi-res'
+                    : preview.kind === 'video' || preview.fullHd
+                      ? 'Download Full HD'
+                      : 'Download'}
               </button>
               {downloadError && (
                 <p className="ex-share-error" role="status">

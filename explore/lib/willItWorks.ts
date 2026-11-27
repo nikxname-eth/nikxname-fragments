@@ -1,4 +1,5 @@
 import type { ExploreWork } from '../config/catalog';
+import { isWorkReleased } from './release';
 import {
   WOULD_IT_CONTRACT,
   WOULD_IT_PANEL_A,
@@ -61,8 +62,8 @@ export function willItLookSrc(panel: number): string {
   return willItContentUrl(panel);
 }
 
-export function getWillItWorks(): ExploreWork[] {
-  return FILE.tokens.map((t) => {
+export function getWillItWorks(now = Date.now()): ExploreWork[] {
+  return FILE.tokens.map((t): ExploreWork => {
     const open = wouldPanelRevealed(t.panel);
     const arweave = willItContentUrl(t.panel);
     const preview = rasterPreviewUrl(t.previewHash, 'image/2', 700) || willItLocalImage(t.panel);
@@ -99,7 +100,7 @@ export function getWillItWorks(): ExploreWork[] {
       sort: t.tokenId,
       blurb: 'Will It.. triptych panel',
     };
-  });
+  }).filter((work) => isWorkReleased(work.id, now));
 }
 
 export function matchWillItWork(name: string, tokenId?: string | number): ExploreWork | null {

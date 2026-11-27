@@ -35,6 +35,15 @@ export function featurePublicUrl(seriesId: string, workId: string): string {
   return `${PREVIEW_CDN}/${featureObjectKey(seriesId, workId)}`;
 }
 
+/** 1200×630 share card. Feature jpg when the cache knows the work, otherwise the preview jpg. */
+export function shareCardUrl(work: { id: string; seriesId: string }): string {
+  const known = getFeatureCacheItems().some(
+    (item) => item.seriesId === work.seriesId && item.workId === work.id,
+  );
+  const path = known ? featureObjectKey(work.seriesId, work.id) : previewObjectKey(work.seriesId, work.id);
+  return `${PREVIEW_CDN}/cdn-cgi/image/width=1200,height=630,fit=pad,background=%2306060a,quality=85,format=jpeg/${path}`;
+}
+
 export type FeatureCacheItem = {
   seriesId: string;
   workId: string;

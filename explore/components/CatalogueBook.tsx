@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useAfterglowUnlocked } from '../lib/afterglowLock';
 import { atelierMessageNow } from '../lib/atelierAuth';
 import type { WouldPanelRow } from '../config/would-it';
 import { editionIdentity } from '../lib/editionIdentity';
@@ -41,6 +42,7 @@ export function CatalogueBook({ mode, wallet, holdings, onClose }: Props) {
   const [panels, setPanels] = useState<Record<string, WouldPanelRow>>({});
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
+  const afterglowOpen = useAfterglowUnlocked();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -57,20 +59,26 @@ export function CatalogueBook({ mode, wallet, holdings, onClose }: Props) {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([
-      fetch('/api/catalogue').then((r) => r.json()),
-      fetch('/api/will-it').then((r) => r.json()),
-    ])
-      .then(([book, live]) => {
-        if (!alive) return;
-        if (book?.ok) setCollections(book.collections || []);
-        if (live?.ok) setPanels(live.panels || {});
-      })
-      .catch(() => setNote('The book could not be read just now.'));
+    const delay = afterglowOpen ? Math.floor(Math.random() * 20_000) : 0;
+    const id = window.setTimeout(() => {
+      Promise.all([
+        fetch('/api/catalogue').then((r) => r.json()),
+        fetch('/api/will-it').then((r) => r.json()),
+      ])
+        .then(([book, live]) => {
+          if (!alive) return;
+          if (book?.ok) setCollections(book.collections || []);
+          if (live?.ok) setPanels(live.panels || {});
+        })
+        .catch(() => {
+          if (alive) setNote('The book could not be read just now.');
+        });
+    }, delay);
     return () => {
       alive = false;
+      window.clearTimeout(id);
     };
-  }, []);
+  }, [afterglowOpen]);
 
   const mine = useMemo(() => {
     const map = new Map<string, number>();

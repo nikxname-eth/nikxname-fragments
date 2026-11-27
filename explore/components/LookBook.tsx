@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ExploreWork } from '../config/catalog';
+import { useAfterglowUnlocked } from '../lib/afterglowLock';
 import { SERIES, rasterMarketUrl } from '../config/catalog';
 import { ARTIST_MINT_WALLET } from '../lib/collectors';
 import { catalogueThumbUrl } from '../lib/mediaUrl';
@@ -11,6 +12,14 @@ type Props = {
   onToggle: () => void;
   onHang?: (work: ExploreWork) => void;
   onObserve?: (work: ExploreWork) => void;
+  uploads?: {
+    works: ExploreWork[];
+    note: string | null;
+    quiet: string;
+    onPick: (files: FileList) => void;
+    onRemove: (id: string) => void;
+    onClear: () => void;
+  };
 };
 
 type Stock = 'mine' | 'unsold' | 'listed' | 'offer';
@@ -42,12 +51,15 @@ function marketHref(work: ExploreWork, listedHref?: string) {
   return work.rasterUrl || rasterMarketUrl(work.seriesId);
 }
 
-export function LookBook({ open, catalogue, ownedIds, onToggle, onHang, onObserve }: Props) {
+export function LookBook({ open, catalogue, ownedIds, onToggle, onHang, onObserve, uploads }: Props) {
+  const afterglowOpen = useAfterglowUnlocked();
   const [studioIds, setStudioIds] = useState<Set<string>>(new Set());
   const [listedIds, setListedIds] = useState<Set<string>>(new Set());
   const [listedHref, setListedHref] = useState<Record<string, string>>({});
   const [nativeBuy, setNativeBuy] = useState<Set<string>>(new Set());
   const [openCols, setOpenCols] = useState<Set<string>>(() => new Set());
+  const [uploadsOpen, setUploadsOpen] = useState(true);
+  const uploadInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -121,6 +133,29 @@ export function LookBook({ open, catalogue, ownedIds, onToggle, onHang, onObserv
     };
   }, []);
 
+  useEffect(() => {
+    if (!afterglowOpen) return;
+    let alive = true;
+    const delay = Math.floor(Math.random() * 20_000);
+    const id = window.setTimeout(() => {
+      fetch(`/api/garden?wallet=${ARTIST_MINT_WALLET}`)
+        .then((r) => r.json())
+        .then((d: { beds?: { seriesId: string; tokens: { tokenId: string }[] }[] }) => {
+          if (!alive || !d.beds?.length) return;
+          const ids = new Set<string>();
+          for (const bed of d.beds) {
+            for (const token of bed.tokens || []) ids.add(`${bed.seriesId}-${token.tokenId}`);
+          }
+          setStudioIds(ids);
+        })
+        .catch(() => {});
+    }, delay);
+    return () => {
+      alive = false;
+      window.clearTimeout(id);
+    };
+  }, [afterglowOpen]);
+
   const groups = useMemo(() => {
     return SERIES.filter((s) => s.id !== 'market')
       .map((s) => ({
@@ -156,14 +191,6 @@ export function LookBook({ open, catalogue, ownedIds, onToggle, onHang, onObserv
 
   return (
     <>
-      {open ? (
-        <button
-          type="button"
-          className="ex-lookbook-veil"
-          aria-label="Close catalogue"
-          onClick={onToggle}
-        />
-      ) : null}
       <button
         type="button"
         className={`ex-lookbook-tab${open ? ' is-open' : ''}`}
@@ -179,6 +206,89 @@ export function LookBook({ open, catalogue, ownedIds, onToggle, onHang, onObserv
           <span>Hang · offer · observe</span>
         </header>
         <div className="ex-lookbook-scroll">
+          {uploads ? (
+            <section>
+              <h3>
+                <button
+                  type="button"
+                  className="ex-lookbook-fold"
+                  aria-expanded={uploadsOpen}
+                  onClick={() => setUploadsOpen((openNow) => !openNow)}
+                >
+                  <span aria-hidden="true">{uploadsOpen ? '▾' : '▸'}</span>
+                  Uploads
+                  <em>{uploads.works.length}</em>
+                </button>
+              </h3>
+              {uploadsOpen ? (
+                <>
+                  <button
+                    type="button"
+                    className="ex-lookbook-add"
+                    onClick={() => uploadInput.current?.click()}
+                  >
+                    + Add images
+                  </button>
+                  <input
+                    ref={uploadInput}
+                    className="ex-lookbook-file"
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    aria-label="Add images"
+                    onChange={(e) => {
+                      const picked = e.currentTarget.files;
+                      if (picked?.length) uploads.onPick(picked);
+                      e.currentTarget.value = '';
+                    }}
+                  />
+                  {uploads.note ? <p className="ex-lookbook-note">{uploads.note}</p> : null}
+                  <ul>
+                    {uploads.works.map((w) => {
+                      const thumb = w.coverUrl;
+                      return (
+                        <li key={w.id}>
+                          <button
+                            type="button"
+                            className="ex-lookbook-item"
+                            onClick={() => (onHang ? onHang(w) : onObserve?.(w))}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={thumb} alt="" loading="lazy" decoding="async" />
+                            <span className="ex-lookbook-name">{w.title}</span>
+                          </button>
+                          <span className="ex-lookbook-acts">
+                            {onHang ? (
+                              <button type="button" onClick={() => onHang(w)}>
+                                Hang
+                              </button>
+                            ) : null}
+                            {onObserve ? (
+                              <button type="button" onClick={() => onObserve(w)}>
+                                Look
+                              </button>
+                            ) : null}
+                            <button
+                              type="button"
+                              className="ex-lookbook-x"
+                              aria-label={`Remove ${w.title}`}
+                              onClick={() => uploads.onRemove(w.id)}
+                            >
+                              ×
+                            </button>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <button type="button" className="ex-lookbook-clear" onClick={uploads.onClear}>
+                    Clear all
+                  </button>
+                  <p className="ex-lookbook-quiet">{uploads.quiet}</p>
+                </>
+              ) : null}
+            </section>
+          ) : null}
           {groups.map((g) => {
             const embers = g.works.filter((w) => w.tags?.includes('embers'));
             const will = g.works.filter((w) => /will\s*it/i.test(w.title));

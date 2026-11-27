@@ -1,0 +1,7 @@
+# Blossoms
+
+> This host is not the catalogue of paintings. Nikxname’s work is listed at the theatre.
+
+- Theatre: https://explore.nikxart.xyz/
+- Map: https://explore.nikxart.xyz/llms.txt
+- House: https://nikxart.xyz/

@@ -1,9 +1,11 @@
 import type { GetStaticPaths, GetStaticProps } from 'next';
 import { getBlossomCanvasWork, getWorksBySeries, type SeriesId } from '../../config/catalog';
+import { withAfterglowForce } from '../../lib/afterglowGate';
 import { getAfbSpecialEditions } from '../../lib/chainWorks';
 import { getEmbersWorks } from '../../lib/embersWorks';
 import { CollectionSite } from '../../components/CollectionSite';
 import { SERIES_IDS, isCollectionSeries } from '../../lib/sites';
+import { isWorkReleased } from '../../lib/release';
 import { allWorkSlugs } from '../../lib/workSlug';
 
 type Props = {
@@ -19,7 +21,7 @@ export const getStaticPaths: GetStaticPaths = async () => {
   const paths: { params: { collection: string; item?: string[] } }[] = [];
   for (const seriesId of SERIES_IDS) {
     paths.push({ params: { collection: seriesId, item: [] } });
-    const works =
+    const works = withAfterglowForce(true, () =>
       seriesId === 'a-familiar-burn'
         ? [
             getBlossomCanvasWork('still'),
@@ -27,9 +29,11 @@ export const getStaticPaths: GetStaticPaths = async () => {
             ...getEmbersWorks(),
             ...getAfbSpecialEditions(),
           ]
-        : getWorksBySeries(seriesId);
+        : getWorksBySeries(seriesId),
+    );
     const seen = new Set<string>();
     for (const work of works) {
+      if (!isWorkReleased(work.id)) continue;
       for (const slug of allWorkSlugs(work)) {
         const key = slug.toLowerCase();
         if (seen.has(key)) continue;

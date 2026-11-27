@@ -1,4 +1,5 @@
-import { encodeFunctionData, type Hex } from 'viem';
+import { createWalletClient, custom, encodeFunctionData, getAddress, type Hex } from 'viem';
+import { base, mainnet } from 'viem/chains';
 import { seaportAbi, wethAbi, erc721Abi } from './abi';
 import { OPENSEA_CONDUIT, SEAPORT_1_6, ZERO_HASH } from './constants';
 import { EIP_712_ORDER_TYPES, seaportDomain } from './hash';
@@ -33,22 +34,19 @@ export async function ensureChain(eth: Eth, chainId: 1 | 8453) {
 }
 
 export async function signOrderComponents(eth: Eth, account: HexAddr, c: OrderComponents, chainId: 1 | 8453) {
-  const payload = {
-    types: EIP_712_ORDER_TYPES,
-    domain: seaportDomain(chainId),
-    primaryType: 'OrderComponents',
-    message: {
-      ...c,
-      offer: c.offer.map((o) => ({ ...o, itemType: Number(o.itemType) })),
-      consideration: c.consideration.map((o) => ({ ...o, itemType: Number(o.itemType) })),
-      orderType: Number(c.orderType),
-    },
-  };
-  const sig = await eth.request({
-    method: 'eth_signTypedData_v4',
-    params: [account, JSON.stringify(payload, (_, v) => (typeof v === 'bigint' ? v.toString() : v))],
+  const signer = getAddress(account);
+  const wallet = createWalletClient({
+    account: signer,
+    chain: chainId === 8453 ? base : mainnet,
+    transport: custom(eth),
   });
-  return String(sig) as Hex;
+  return wallet.signTypedData({
+    account: signer,
+    domain: seaportDomain(chainId),
+    types: EIP_712_ORDER_TYPES,
+    primaryType: 'OrderComponents',
+    message: c,
+  });
 }
 
 export function fulfillCalldata(c: OrderComponents, signature: Hex): Hex {

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Head from 'next/head';
 import { EMBERS, type EmberButterfly } from '../config/embers';
-import { LivePill } from '../components/LivePill';
+import { CollectorFold } from '../components/CollectorFold';
+import { ThemeGlyph } from '../components/Marks';
 
 const SLOT_COUNT = 5;
 
@@ -87,13 +88,13 @@ export default function FlutterIntoTheEmbersPage() {
               Nikxname
             </a>
             <nav className="ex-nav-links" aria-label="Primary">
-              <a className="ex-nav-link" href="https://explore.nikxart.xyz">
+              <a className="ex-nav-link" href="/">
                 Explore
               </a>
-              <a className="ex-nav-link ex-nav-who" href="https://explore.nikxart.xyz/who">
+              <a className="ex-nav-link ex-nav-who" href="/who">
                 Who?
               </a>
-              <a className="ex-nav-link" href="https://explore.nikxart.xyz/marche">
+              <a className="ex-nav-link" href="/marche">
                 Marché
               </a>
             </nav>
@@ -105,10 +106,9 @@ export default function FlutterIntoTheEmbersPage() {
               onClick={() => setDark((v) => !v)}
               aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
             >
-              {dark ? '☀' : '☾'}
+              <ThemeGlyph dark={dark} />
             </button>
-            <LivePill />
-            <a className="ex-nav-garden" href="https://explore.nikxart.xyz/garden">
+            <a className="ex-nav-garden" href="/garden">
               Garden
             </a>
           </div>
@@ -138,7 +138,7 @@ export default function FlutterIntoTheEmbersPage() {
                 type="button"
                 className="ex-card"
                 onClick={() => setLook(b)}
-                aria-label={`Look closer at ${b.name}`}
+                aria-label={`Observe ${b.name}`}
               >
                 <span className="ex-card-media ex-embers-media">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -238,11 +238,18 @@ export default function FlutterIntoTheEmbersPage() {
             P.S. If you think this all ends with your selection.. think again.
           </p>
           <footer className="ex-footer">
+            <span className="ex-footer-copy">© 2026 Nikxname · A Familiar Burn</span>
             <div className="ex-footer-links">
-              <LivePill />
-              <a className="ex-footer-who" href="https://explore.nikxart.xyz/who">
-                Who?
+              <a href="/marche">Marché</a>
+              <a
+                href="https://x.com/nikxname"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="@nikxname on X, opens in a new tab"
+              >
+                X
               </a>
+              <CollectorFold />
             </div>
           </footer>
         </div>
