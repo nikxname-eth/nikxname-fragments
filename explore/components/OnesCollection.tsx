@@ -6,6 +6,7 @@ import {
   BLOCK_WORK_TITLE,
   blockPanelRevealed,
 } from '../config/on-the-block';
+import { workAlt } from '../lib/content';
 import { catalogueThumbUrl, isVideoWork, stillMasterUrl } from '../lib/mediaUrl';
 import { requestVoicesSet, voicesPanelLabel } from '../lib/voicesWorks';
 import { getFeatureCacheItems } from '../lib/previews';
@@ -18,7 +19,7 @@ type Props = {
 
 function artworkAlt(work: ExploreWork): string {
   const collection = work.collectionLabel || getSeriesById(work.seriesId)?.label || 'Nikxname';
-  return `${work.title}, from ${collection}, by Nikxname`;
+  return workAlt(work, `${work.title}, from ${collection}, by Nikxname`);
 }
 
 export function hangStill(work: ExploreWork) {

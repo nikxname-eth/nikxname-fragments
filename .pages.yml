@@ -1,0 +1,317 @@
+settings:
+  commit:
+    templates:
+      update: "content(update): {path}"
+
+content:
+  - name: banner
+    label: Announcement banner
+    type: file
+    path: content/banner.json
+    format: json
+    fields:
+      - name: enabled
+        type: boolean
+        label: Show the banner
+        description: "Off by default. Turn on, save, and it appears in the top-right of the header after the site rebuilds (about 2–3 minutes)."
+      - name: text
+        type: string
+        label: Banner text
+        description: "Short. 40 characters max. Plain text."
+        options:
+          maxlength: 40
+      - name: link
+        type: string
+        label: Link (optional)
+        pattern:
+          regex: "^(?:|/$|/(?:[^/].*)|https://(?:nikxart\\.xyz|explore\\.nikxart\\.xyz|x\\.com|opensea\\.io|manifold\\.xyz|raster\\.art|www\\.raster\\.art)(?:[/?#].*)?)$"
+          message: "Use a path like /marche, or an https link to nikxart.xyz, x.com, OpenSea, Manifold or Raster."
+      - name: endsAt
+        type: date
+        default: ""
+        label: Hide after (optional)
+        description: "The banner disappears after this day ends (Toronto time). Leave empty to keep it up until you turn it off."
+        options:
+          format: yyyy-MM-dd
+
+  - name: site
+    label: Site copy
+    type: file
+    path: content/site.json
+    format: json
+    fields:
+      - name: shared
+        type: object
+        label: Shared
+        fields:
+          - name: ethos
+            type: string
+            label: Ethos
+      - name: home
+        type: object
+        label: Home (Explore)
+        fields:
+          - name: ethosNote
+            type: string
+            label: Ethos note
+          - name: afbStory
+            type: string
+            label: Story
+            description: "One line per item. The site breaks lines exactly where these do. The first line is the drawer's heading."
+            list:
+              min: 7
+              max: 7
+      - name: who
+        type: object
+        label: Who page
+        fields:
+          - name: bioParagraphs
+            type: string
+            label: Bio
+            description: "One line per item. The site breaks lines exactly where these do."
+            list: true
+          - name: bioMore
+            type: string
+            label: Read more
+            description: "One line per item. The site breaks lines exactly where these do."
+            list: true
+          - name: quoteSecondary
+            type: string
+            label: Quote
+          - name: worldTitle
+            type: string
+            label: World title
+          - name: worldLead
+            type: string
+            label: World lead
+            list:
+              min: 2
+              max: 2
+          - name: gems
+            type: object
+            label: Gems
+            list:
+              min: 3
+              max: 3
+              collapsible:
+                summary: "{title}"
+            fields:
+              - name: title
+                type: string
+                label: Title
+              - name: body
+                type: string
+                label: Body
+      - name: marche
+        type: object
+        label: Marché
+        fields:
+          - name: plateName
+            type: string
+            label: Plate name
+            description: "Also read aloud to screen readers."
+          - name: plateSubLines
+            type: string
+            label: Plate lines
+            description: "One line per item. The site breaks lines exactly where these do."
+            list:
+              min: 2
+              max: 2
+          - name: listedKicker
+            type: string
+            label: Listings kicker
+          - name: lookingKicker
+            type: string
+            label: Looking kicker
+          - name: listedLead
+            type: string
+            label: Listings lead
+          - name: lookingLead
+            type: string
+            label: Looking lead
+
+  - name: alt
+    label: Alt text
+    type: file
+    path: content/alt.json
+    format: json
+    fields:
+      - name: works
+        type: object
+        label: Works
+        fields:
+          - name: a-familiar-burn
+            type: object
+            label: A Familiar Burn
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{title}"
+            fields:
+              - name: id
+                type: string
+                hidden: true
+              - name: title
+                type: string
+                label: Work
+                readonly: true
+              - name: alt
+                type: string
+                label: Alt text
+                description: "Describe what's in the painting in one plain sentence. Leave as is to keep today's wording."
+                options:
+                  maxlength: 250
+          - name: the-void
+            type: object
+            label: The Void
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{title}"
+            fields:
+              - name: id
+                type: string
+                hidden: true
+              - name: title
+                type: string
+                label: Work
+                readonly: true
+              - name: alt
+                type: string
+                label: Alt text
+                description: "Describe what's in the painting in one plain sentence. Leave as is to keep today's wording."
+                options:
+                  maxlength: 250
+          - name: life-impressions
+            type: object
+            label: Life Impressions
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{title}"
+            fields:
+              - name: id
+                type: string
+                hidden: true
+              - name: title
+                type: string
+                label: Work
+                readonly: true
+              - name: alt
+                type: string
+                label: Alt text
+                description: "Describe what's in the painting in one plain sentence. Leave as is to keep today's wording."
+                options:
+                  maxlength: 250
+          - name: for-her
+            type: object
+            label: For Her..
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{title}"
+            fields:
+              - name: id
+                type: string
+                hidden: true
+              - name: title
+                type: string
+                label: Work
+                readonly: true
+              - name: alt
+                type: string
+                label: Alt text
+                description: "Describe what's in the painting in one plain sentence. Leave as is to keep today's wording."
+                options:
+                  maxlength: 250
+          - name: for-you
+            type: object
+            label: For You..
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{title}"
+            fields:
+              - name: id
+                type: string
+                hidden: true
+              - name: title
+                type: string
+                label: Work
+                readonly: true
+              - name: alt
+                type: string
+                label: Alt text
+                description: "Describe what's in the painting in one plain sentence. Leave as is to keep today's wording."
+                options:
+                  maxlength: 250
+          - name: one-of-ones
+            type: object
+            label: 1 of 1
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{title}"
+            fields:
+              - name: id
+                type: string
+                hidden: true
+              - name: title
+                type: string
+                label: Work
+                readonly: true
+              - name: alt
+                type: string
+                label: Alt text
+                description: "Describe what's in the painting in one plain sentence. Leave as is to keep today's wording."
+                options:
+                  maxlength: 250
+          - name: side-notes
+            type: object
+            label: Side Notes
+            list:
+              collapsible:
+                collapsed: true
+                summary: "{title}"
+            fields:
+              - name: id
+                type: string
+                hidden: true
+              - name: title
+                type: string
+                label: Work
+                readonly: true
+              - name: alt
+                type: string
+                label: Alt text
+                description: "Describe what's in the painting in one plain sentence. Leave as is to keep today's wording."
+                options:
+                  maxlength: 250
+      - name: images
+        type: object
+        label: Other images (empty today)
+        list:
+          collapsible:
+            collapsed: true
+            summary: "{label}"
+        fields:
+          - name: id
+            type: string
+            hidden: true
+          - name: label
+            type: string
+            label: Image
+            readonly: true
+          - name: page
+            type: string
+            hidden: true
+          - name: alt
+            type: string
+            label: Alt text
+            description: "Empty means screen readers skip it. Fill to describe it."
+          - name: needsAlt
+            type: boolean
+            hidden: true
+          - name: decorative
+            type: boolean
+            hidden: true

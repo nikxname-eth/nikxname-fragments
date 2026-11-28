@@ -1,0 +1,63 @@
+{
+  "shared": {
+    "ethos": "Create more than you consume."
+  },
+  "home": {
+    "ethosNote": "Explore slowly.. let the brushstroke finish speaking.",
+    "afbStory": [
+      "Look closer..",
+      "27 fragments, released over several weeks.",
+      "Each one a new piece of the canvas.",
+      "People kept showing up.. to sit with the work, and find the next piece.",
+      "Those who gathered all 27 could mint Blossom Fragments.",
+      "The Still, or the Animation.",
+      "Both their own.. but only one to choose."
+    ]
+  },
+  "who": {
+    "bioParagraphs": [
+      "I've painted since I was young.. acrylic, sculpture, models.",
+      "Decades on, the brush is digital.",
+      "Chaos and quiet, painted so a fleeting moment can remain.",
+      "Stillness amid turmoil.. held on-chain."
+    ],
+    "bioMore": [
+      "Nik's practice spans decades.",
+      "It began in his youth with acrylic painting, sculpting and model building.",
+      "Those years shaped how he sees.. emotional depth with documentary precision,",
+      "the chaos of existence and the quiet of fleeting moments.",
+      "Today he paints on a digital canvas and holds the work on-chain,",
+      "turning brushstrokes into Life Impressions.",
+      "At the centre.. iterative growth, and stillness amid turmoil.",
+      "The work moves from personal introspection to communal connection."
+    ],
+    "quoteSecondary": "Telling Human Stories",
+    "worldTitle": "Enter the world",
+    "worldLead": [
+      "Not a marketplace.. a theatre for human stories.",
+      "Held on-chain, so our presence outlasts the scroll."
+    ],
+    "gems": [
+      {
+        "title": "Brushstrokes as memory",
+        "body": "Each work is a document of feeling.. painted so a moment can remain."
+      },
+      {
+        "title": "Stillness amid turmoil",
+        "body": "The Void, Life Impressions and the Fragments ask one question..\nhow do we stay human while the world moves too fast?"
+      },
+      {
+        "title": "Stories through brushstrokes",
+        "body": "From For Her.. and For You.. to the 1 of 1."
+      }
+    ]
+  },
+  "marche": {
+    "plateName": "Marché",
+    "plateSubLines": ["where works find", "their walls.."],
+    "listedKicker": "Listings",
+    "lookingKicker": "Looking",
+    "listedLead": "Live listings from the studio, OpenSea and Raster. Studio asks can be collected here.",
+    "lookingLead": "The rest of the catalogue. A live ask shows as listed; everything else is an offer to the holder on OpenSea."
+  }
+}

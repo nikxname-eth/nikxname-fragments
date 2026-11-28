@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { ExploreWork } from '../config/catalog';
+import { workAlt } from '../lib/content';
 
 const HOLD = 3500;
 const POSTER = '/afterglow/reveal-poster.jpg';
@@ -498,7 +499,7 @@ export function SideNotesNiche({
               src={stillSrc}
               width={1600}
               height={900}
-              alt={`${label}, from Side Notes, by Nikxname`}
+              alt={workAlt(shown, `${label}, from Side Notes, by Nikxname`)}
             />
             {showVideos ? (
               <>

@@ -25,6 +25,8 @@ import { AcquisitionThanks } from '../components/AcquisitionThanks';
 import { assertListing, listingPriceWei } from '../lib/seaport/validate';
 import { ensureChain, fulfillCalldata, sendTx } from '../lib/seaport/wallet';
 import { OutArrow, ThemeGlyph } from '../components/Marks';
+import { SiteBanner } from '../components/SiteBanner';
+import { site } from '../lib/content';
 
 type MarcheListing = {
   id: string;
@@ -852,6 +854,7 @@ export default function MarchePage() {
           </nav>
         </div>
         <div className="ex-nav-right">
+          <SiteBanner />
           <button
             type="button"
             className="ex-theme-btn"
@@ -867,14 +870,10 @@ export default function MarchePage() {
       </header>
 
       <section className="ex-marche-niche">
-        <div className="ex-marche-plate" role="img" aria-label="Marché">
-          <span className="ex-marche-plate-name" aria-hidden="true">Marché</span>
+        <div className="ex-marche-plate" role="img" aria-label={site.marche.plateName}>
+          <span className="ex-marche-plate-name" aria-hidden="true">{site.marche.plateName}</span>
           <span className="ex-marche-plate-rule" aria-hidden="true" />
-          <span className="ex-marche-plate-sub" aria-hidden="true">
-            where works find
-            <br />
-            their walls..
-          </span>
+          <span className="ex-marche-plate-sub" aria-hidden="true">{site.marche.plateSubLines[0]}<br />{site.marche.plateSubLines[1]}</span>
           <i aria-hidden="true" />
           <i aria-hidden="true" />
           <i aria-hidden="true" />
@@ -884,11 +883,9 @@ export default function MarchePage() {
       </section>
 
       <section className="ex-marche-hero">
-        <p className="ex-atelier-kicker">{view === 'listed' ? 'Listings' : 'Looking'}</p>
+        <p className="ex-atelier-kicker">{view === 'listed' ? site.marche.listedKicker : site.marche.lookingKicker}</p>
         <p className="ex-atelier-lead">
-          {view === 'listed'
-            ? 'Live listings from the studio, OpenSea and Raster. Studio asks can be collected here.'
-            : 'The rest of the catalogue. A live ask shows as listed; everything else is an offer to the holder on OpenSea.'}
+          {view === 'listed' ? site.marche.listedLead : site.marche.lookingLead}
         </p>
         <div className="ex-atelier-toolbar">
           <span className="ex-marche-tabs" role="tablist" aria-label="Marché view">

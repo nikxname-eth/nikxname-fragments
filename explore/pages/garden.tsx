@@ -27,6 +27,8 @@ import { gardenNameKeptNote } from '../lib/gardenName';
 import { BLOCK_CONTRACT, BLOCK_WINNER } from '../config/on-the-block';
 import { getVoicesWorks, voicesPanelLabel, voicesPanelRank } from '../lib/voicesWorks';
 import { ThemeGlyph } from '../components/Marks';
+import { SiteBanner } from '../components/SiteBanner';
+import { imageAlt } from '../lib/content';
 
 type Bed = { seriesId: string; label: string; tokens: GardenToken[] };
 
@@ -1016,6 +1018,7 @@ export default function GardenPage() {
             </nav>
           </div>
           <div className="ex-nav-right">
+            <SiteBanner />
             {gardenWallet && (
               <span className="ex-garden-addr" title={gardenWallet}>
                 {curator ? (
@@ -1068,7 +1071,7 @@ export default function GardenPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={dark ? '/garden/butterfly-dark.png' : '/garden/butterfly-light.png'}
-                      alt=""
+                      alt={imageAlt('garden-butterfly')}
                       draggable={false}
                     />
                   </button>
@@ -1077,7 +1080,7 @@ export default function GardenPage() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={dark ? '/garden/butterfly-dark.png' : '/garden/butterfly-light.png'}
-                      alt=""
+                      alt={imageAlt('garden-butterfly')}
                       draggable={false}
                     />
                   </span>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { ExploreWork, SeriesId } from '../config/catalog';
+import { imageAlt } from '../lib/content';
 import { hangFor } from '../lib/hang';
 import { catalogueThumbUrl } from '../lib/mediaUrl';
 import { getFeatureCacheItems } from '../lib/previews';
@@ -181,7 +182,7 @@ function HangFrame({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={hangSrc(work)}
-          alt=""
+          alt={imageAlt(work.id)}
           srcSet={sharp ? hangSrcSet(sharp.url, sharp.w) : undefined}
           sizes={sharp ? sizes : undefined}
           width={sharp ? sharp.w : undefined}
@@ -478,7 +479,7 @@ function RoseFrame({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={sharp?.url || hangSrc(work)}
-          alt=""
+          alt={imageAlt(work.id)}
           srcSet={sharp ? hangSrcSet(sharp.url, sharp.w) : undefined}
           sizes={sharp ? '(max-width: 699px) 46vw, 335px' : undefined}
           width={sharp ? sharp.w : undefined}

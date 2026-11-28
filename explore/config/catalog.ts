@@ -18,6 +18,7 @@ import { getMarketWorks } from '../lib/market';
 import { documentedFps } from '../lib/mediaRates';
 import { resolveCatalogueCover } from '../lib/previews';
 import { isWorkReleased } from '../lib/release';
+import { site } from '../lib/content';
 
 export type SeriesId =
   | 'a-familiar-burn'
@@ -118,46 +119,16 @@ export const ARTIST = {
   role: 'Artist',
   portrait:
     'https://assets.manifold.xyz/original/7185bec68793d1e8d6fd6c90cd8cb679d23647607064137598a798711958012c.jpg',
-  bioParagraphs: [
-    "I've painted since I was young.. acrylic, sculpture, models.",
-    'Decades on, the brush is digital.',
-    'Chaos and quiet, painted so a fleeting moment can remain.',
-    'Stillness amid turmoil.. held on-chain.',
-  ],
-  bioMore: [
-    "Nik's practice spans decades.",
-    'It began in his youth with acrylic painting, sculpting and model building.',
-    'Those years shaped how he sees.. emotional depth with documentary precision,',
-    'the chaos of existence and the quiet of fleeting moments.',
-    'Today he paints on a digital canvas and holds the work on-chain,',
-    'turning brushstrokes into Life Impressions.',
-    'At the centre.. iterative growth, and stillness amid turmoil.',
-    'The work moves from personal introspection to communal connection.',
-  ],
+  bioParagraphs: site.who.bioParagraphs,
+  bioMore: site.who.bioMore,
   /** Primary ethos (footer / closing band only - not repeated under bio) */
-  ethos: 'Create more than you consume.',
+  ethos: site.shared.ethos,
   /** Pull quote under bio - distinct from footer ethos */
-  quoteSecondary: 'Telling Human Stories',
+  quoteSecondary: site.who.quoteSecondary,
   /** Museum "world" notes - inviting, not platform thesis */
-  worldTitle: 'Enter the world',
-  worldLead: [
-    'Not a marketplace.. a theatre for human stories.',
-    'Held on-chain, so our presence outlasts the scroll.',
-  ],
-  gems: [
-    {
-      title: 'Brushstrokes as memory',
-      body: 'Each work is a document of feeling.. painted so a moment can remain.',
-    },
-    {
-      title: 'Stillness amid turmoil',
-      body: 'The Void, Life Impressions and the Fragments ask one question..\nhow do we stay human while the world moves too fast?',
-    },
-    {
-      title: 'Stories through brushstrokes',
-      body: 'From For Her.. and For You.. to the 1 of 1.',
-    },
-  ],
+  worldTitle: site.who.worldTitle,
+  worldLead: site.who.worldLead,
+  gems: site.who.gems,
 };
 
 /** Primary collection tabs only */

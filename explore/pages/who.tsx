@@ -6,6 +6,8 @@ import { whoGraph } from '../lib/discover';
 import { CollectorFold } from '../components/CollectorFold';
 import { WhoTimeline } from '../components/WhoTimeline';
 import { ThemeGlyph } from '../components/Marks';
+import { SiteBanner } from '../components/SiteBanner';
+import { imageAlt } from '../lib/content';
 
 export default function WhoPage() {
   const [dark, setDark] = useState(true);
@@ -78,6 +80,7 @@ export default function WhoPage() {
             </nav>
           </div>
           <div className="ex-nav-right">
+            <SiteBanner />
             <button
               type="button"
               className="ex-theme-btn"
@@ -105,7 +108,7 @@ export default function WhoPage() {
 
             <div className="ex-artist-inline">
               <div className="ex-portrait" aria-hidden="true">
-                <img src={ARTIST.portrait} alt="" />
+                <img src={ARTIST.portrait} alt={imageAlt('who-portrait')} />
               </div>
               <div className="ex-artist-copy">
                 <h2 className="ex-artist-name">{ARTIST.name}</h2>

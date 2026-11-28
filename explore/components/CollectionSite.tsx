@@ -29,6 +29,7 @@ import { ShareDownloads } from './ShareDownloads';
 import { SeriesCopy } from './SeriesCopy';
 import { CollectorFold } from './CollectorFold';
 import { ThemeGlyph, WayArrow } from './Marks';
+import { SiteBanner } from './SiteBanner';
 
 type Props = {
   seriesId: SeriesId;
@@ -166,6 +167,7 @@ export function CollectionSite({ seriesId, itemSlug }: Props) {
             </nav>
           </div>
           <div className="ex-nav-right">
+            <SiteBanner />
             <button
               type="button"
               className="ex-theme-btn"

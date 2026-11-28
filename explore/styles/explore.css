@@ -6694,3 +6694,10 @@ html.rd-dark .bo .ex-footer-copy,html.rd-dark .bo .ex-footer-links a{color:var(-
   .ex-arrange:not(.ladies-rooms) .ex-arrange-papers{flex-wrap:nowrap}
   .ex-arrange:not(.ladies-rooms) .ex-arrange-fitbar{flex-wrap:nowrap}
 }
+
+.ex-site-banner{position:relative;max-width:min(320px,42vw)}
+.ex-site-banner-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ex-site-banner:before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+@media (max-width:600px){
+  .ex-site-banner{max-width:60vw}
+}

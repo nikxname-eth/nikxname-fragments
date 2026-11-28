@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import type { ExploreWork, SeriesId } from '../config/catalog';
 import { SERIES, getSeriesById, LIVE_SITE } from '../config/catalog';
 import { getChainCollection } from '../lib/chainWorks';
+import { workAlt } from '../lib/content';
 import { fetchTokenOwner, type OwnerResult } from '../lib/owner';
 import { downloadAsset } from '../lib/downloadAsset';
 import { hangFor } from '../lib/hang';
@@ -796,7 +797,7 @@ export function WorkStage({
                   }}
                   className={`ex-theatre-media${mediaReady ? ' is-ready' : ''}`}
                   src={fullSrc}
-                  alt={`${work.title}, from ${seriesLabel}, by Nikxname`}
+                  alt={workAlt(work, `${work.title}, from ${seriesLabel}, by Nikxname`)}
                   draggable={false}
                   decoding="async"
                   fetchPriority="high"

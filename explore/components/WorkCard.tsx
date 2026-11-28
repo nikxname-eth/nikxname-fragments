@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { getSeriesById, type ExploreWork } from '../config/catalog';
+import { workAlt } from '../lib/content';
 import { catalogueThumbUrl } from '../lib/mediaUrl';
 
 export function WorkCard({
@@ -67,7 +68,7 @@ export function WorkCard({
         <img
           className="ex-card-still"
           src={src}
-          alt={`${work.title}, from ${collection}, by Nikxname`}
+          alt={workAlt(work, `${work.title}, from ${collection}, by Nikxname`)}
           srcSet={sharp ? srcSet : undefined}
           loading={loading ?? (eager ? 'eager' : 'lazy')}
           decoding="async"

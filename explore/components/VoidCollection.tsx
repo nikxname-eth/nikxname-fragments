@@ -1,5 +1,6 @@
 import type { ExploreWork } from '../config/catalog';
 import { getVoidSectionLabel, type VoidSubgroup } from '../lib/chainWorks';
+import { imageAlt } from '../lib/content';
 import { hangFor } from '../lib/hang';
 import { catalogueThumbUrl, stillMasterUrl } from '../lib/mediaUrl';
 import { getFeatureCacheUrl } from '../lib/previews';
@@ -69,7 +70,7 @@ function VoidBanner({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={src}
-          alt=""
+          alt={imageAlt(hangId)}
           srcSet={sharp ? hangSrcSet(sharp.url, sharp.w) : undefined}
           sizes={sharp ? HERO_SIZES : undefined}
           width={sharp ? sharp.w : undefined}
@@ -136,7 +137,7 @@ function VoidGroup({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={heroSrc(feature)}
-                alt=""
+                alt={imageAlt(feature.id)}
                 decoding="async"
                 loading="lazy"
                 onError={(e) => {

@@ -4,18 +4,11 @@
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { BLOSSOM_ANIMATE_SOURCES, BLOSSOM_CANVAS } from '../config/catalog';
+import { site } from '../lib/content';
 
 type Mode = 'still' | 'animated';
 
-const STORY = [
-  'Look closer..',
-  '27 fragments, released over several weeks.',
-  'Each one a new piece of the canvas.',
-  'People kept showing up.. to sit with the work, and find the next piece.',
-  'Those who gathered all 27 could mint Blossom Fragments.',
-  'The Still, or the Animation.',
-  'Both their own.. but only one to choose.',
-];
+const STORY = site.home.afbStory;
 
 type Props = {
   onOpen: (mode: Mode) => void;

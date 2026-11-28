@@ -25,6 +25,8 @@ import { withAfterglowForce } from '../lib/afterglowGate';
 import { isWorkReleased } from '../lib/release';
 import { collectionHref } from '../lib/sites';
 import { exploreHomeGraph } from '../lib/discover';
+import { site } from '../lib/content';
+import { SiteBanner } from '../components/SiteBanner';
 
 import { SeriesCopy } from '../components/SeriesCopy';
 import { AfbEmbers } from '../components/AfbEmbers';
@@ -476,6 +478,7 @@ export default function ExploreHome() {
             </nav>
           </div>
           <div className="ex-nav-right">
+            <SiteBanner />
             <button
               type="button"
               className="ex-theme-btn"
@@ -759,9 +762,7 @@ export default function ExploreHome() {
             <p>&ldquo;{ARTIST.ethos}&rdquo;</p>
             <footer>- {ARTIST.name}</footer>
           </blockquote>
-          <p className="ex-ethos-note">
-            Explore slowly.. let the brushstroke finish speaking.
-          </p>
+          <p className="ex-ethos-note">{site.home.ethosNote}</p>
         </section>
 
         <footer className="ex-footer">

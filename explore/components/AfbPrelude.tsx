@@ -1,4 +1,5 @@
 import type { ExploreWork } from '../config/catalog';
+import { imageAlt } from '../lib/content';
 import { WOULD_IT_PANEL_A, WOULD_IT_PANEL_B, WOULD_IT_PANEL_C } from '../config/would-it';
 
 const PUZZLING_EYE_GIF =
@@ -27,7 +28,7 @@ export function AfbPuzzlingEye({ work, isActive, onOpen }: EyeProps) {
         >
           <span className="ex-afb-eye-mat">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={gif} alt="" loading="lazy" decoding="async" />
+            <img src={gif} alt={imageAlt('puzzling-eye')} loading="lazy" decoding="async" />
           </span>
         </button>
       </div>
@@ -53,7 +54,7 @@ export function AfbWillIt() {
             aria-label="Will It.. Panel 01: see all three panels together"
           >
             <span className="ex-afb-will-mat">
-              <img src={WOULD_IT_PANEL_A} alt="" loading="lazy" decoding="async" />
+              <img src={WOULD_IT_PANEL_A} alt={imageAlt('will-it-01')} loading="lazy" decoding="async" />
               <em>01</em>
             </span>
           </a>
@@ -63,7 +64,7 @@ export function AfbWillIt() {
             aria-label="Will It.. Panel 02: see all three panels together"
           >
             <span className="ex-afb-will-mat">
-              <img src={WOULD_IT_PANEL_B} alt="" loading="lazy" decoding="async" />
+              <img src={WOULD_IT_PANEL_B} alt={imageAlt('will-it-02')} loading="lazy" decoding="async" />
               <em>02</em>
             </span>
           </a>
@@ -73,7 +74,7 @@ export function AfbWillIt() {
             aria-label="Will It.. Panel 03: see all three panels together"
           >
             <span className="ex-afb-will-mat">
-              <img src={`${WOULD_IT_PANEL_C}?v=open`} alt="" loading="lazy" decoding="async" />
+              <img src={`${WOULD_IT_PANEL_C}?v=open`} alt={imageAlt('will-it-03')} loading="lazy" decoding="async" />
               <em>03</em>
             </span>
           </a>
