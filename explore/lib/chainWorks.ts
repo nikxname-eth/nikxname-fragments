@@ -178,12 +178,22 @@ export function collapseByEdition(tokens: ChainToken[]): ChainToken[] {
   return [...map.values()].sort((a, b) => a.tokenId - b.tokenId);
 }
 
+/** Manifold's own token route. It redirects to that work's page. */
+export function manifoldTokenUrl(
+  chainId: number,
+  contract: string | undefined,
+  tokenId: number | null | undefined,
+): string | undefined {
+  if (!contract || tokenId == null) return undefined;
+  const chain = chainId === 8453 ? 'base' : 'eth';
+  return `https://manifold.xyz/${chain}/${contract.toLowerCase()}/${tokenId}`;
+}
+
 export function chainTokensToWorks(collection: ChainCollectionJson): ExploreWork[] {
   const seriesId = collection.seriesId as SeriesId;
   const openSeaNetwork =
     collection.openSeaSlug || (collection.chainId === 8453 ? 'base' : 'ethereum');
   const openSeaBase = `https://opensea.io/assets/${openSeaNetwork}/${collection.contract}`;
-  const manifoldCreator = 'https://manifold.xyz/@nikxnames-art';
 
   const tokens = collapseByEdition(collection.tokens);
 
@@ -221,7 +231,7 @@ export function chainTokensToWorks(collection: ChainCollectionJson): ExploreWork
       mediaUrlHi,
       mediaUrlMax,
       mediaType,
-      manifoldUrl: t.manifoldUrl || manifoldCreator,
+      manifoldUrl: t.manifoldUrl || manifoldTokenUrl(collection.chainId, collection.contract, t.tokenId),
       tags:
         seriesId === 'one-of-ones'
           ? ['1/1']

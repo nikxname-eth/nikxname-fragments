@@ -139,7 +139,6 @@ export const SERIES: ExploreSeries[] = [
     tagline: 'Together It Blooms · Fragments I-XXVII',
     lead: '',
     description: '',
-    manifoldUrl: MANIFOLD_CREATOR,
     rasterUrl: RASTER_SERIES['a-familiar-burn'],
   },
   {
@@ -152,7 +151,6 @@ export const SERIES: ExploreSeries[] = [
 This series emerged during a time of personal adversity, recovering from a hand injury, finding solace and inspiration in the vastness of nature and the cosmos. Constraint turned method and style, “The Void” reflects a contemplative exploration of life’s mysteries, capturing the essence of existence through my artistic lens.
 
 Created using Digital Paint, each artwork resonates with cosmic rhythms and human longing. The medium’s fluidity allows for layered distortions and fractured blends, creating depth through thousands of strokes that merge hues of blue, black, and white. These marks transform chaos into form, each piece a deliberate act born from the artist’s physical struggle and a testament to dreams extracted from the void.`,
-    manifoldUrl: 'https://manifold.xyz/@nikxnames-art/p/thevoid',
     rasterUrl: RASTER_SERIES['the-void'],
   },
   {
@@ -163,7 +161,6 @@ Created using Digital Paint, each artwork resonates with cosmic rhythms and huma
     description: `In the relentless pace of modern life, the mantra "there's no time" echoes universally, often drowning out the gentle whispers of nature. I, too, have felt this disconnection, swept away by the currents of daily obligations. To counter this, I've chosen to slow down, to step outside the temporal whirlwind and reconnect with the earth's rhythms. Amidst the chaos, I find solace in pausing, not just to reflect on fleeting human moments, but to immerse myself in the timeless beauty of nature. This realization has birthed "Life Impressions," an evolving series of unique digital paintings.
 
 Each piece is hand-crafted to capture not only personal micro-moments and emotions but also the serene, often overlooked, interactions with the natural world. This collection serves as a visual testament to the importance of slowing down, of finding and appreciating the profound simplicity and beauty in nature, amidst our fast-paced lives.`,
-    manifoldUrl: 'https://manifold.xyz/@nikxnames-art/p/1913617113',
     rasterUrl: RASTER_SERIES['life-impressions'],
   },
   {
@@ -173,7 +170,6 @@ Each piece is hand-crafted to capture not only personal micro-moments and emotio
     lead: 'Dedicated to Moms around the world. A series of five roses, each with its own story to tell.',
     description:
       "Dedicated to the incredible Moms around the world in celebration of Mother's Day. A series of 5 roses — based around culture, with a solid foundation and a blooming variety of petals. Each with their own story to tell.",
-    manifoldUrl: MANIFOLD_CREATOR,
     rasterUrl: RASTER_SERIES['for-her'],
   },
   {
@@ -184,7 +180,6 @@ Each piece is hand-crafted to capture not only personal micro-moments and emotio
     description: `A 12-part love story told through digitally painted roses on the Ethereum Blockchain (L1), celebrating love and the act of gifting art over ephemeral flowers.
 
 Roses are given, and then they fade. These were painted to be given, and to stay..`,
-    manifoldUrl: MANIFOLD_CREATOR,
     rasterUrl: RASTER_SERIES['for-you'],
   },
   {
@@ -194,7 +189,6 @@ Roses are given, and then they fade. These were painted to be given, and to stay
     lead: 'Singular works.. each its own world, held on-chain.',
     description:
       'One-of-one digital paintings and animated works from the Nikxname 1/1s contract - complete worlds, each a unique on-chain object.',
-    manifoldUrl: 'https://manifold.xyz/@nikxnames-art/p/nikxname1of1s',
   },
   {
     id: 'side-notes',
