@@ -50,7 +50,7 @@
   display:grid;grid-template-columns:auto minmax(0,1fr) 44px;
   align-items:center;gap:8px;flex-wrap:nowrap;background:transparent;
 }
-.ladies-rooms .ex-arrange-top .ladies-kicker{justify-self:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ladies-rooms .ex-arrange-top .ladies-kicker{justify-self:start;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ladies-rooms .ex-arrange-top .ladies-full{justify-self:end}
 .ladies-head-mid,.ladies-tools-mid{
   display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;
@@ -917,7 +917,8 @@ button.ladies-observe:focus-visible{outline:1px solid #e4b3ae;outline-offset:3px
 
 /* Observe label and the right-hand cluster. Icon-only below desktop and iPad. */
 .ladies-head-end{display:contents}
-button.ladies-observe .ladies-ctl{display:none}
+button.ladies-observe .ladies-ctl,
+button.ladies-all .ladies-ctl{display:none}
 @media (min-width:721px) and (min-height:521px){
   .ladies-rooms .ex-arrange-top,
   .ladies-rooms.is-pale .ex-arrange-top{grid-template-columns:auto minmax(0,1fr) auto}
@@ -928,7 +929,8 @@ button.ladies-observe .ladies-ctl{display:none}
     position:static;top:auto;right:auto;transform:none;
     width:auto;min-width:44px;min-height:44px;height:44px;gap:4px;padding:0 4px;
   }
-  button.ladies-observe .ladies-ctl{display:inline}
+  button.ladies-observe .ladies-ctl,
+  button.ladies-all .ladies-ctl{display:inline}
 }
 
 /* Ladies Observe: view options and the room mini-grid. Theatre does not use .is-ladies. */
@@ -968,4 +970,206 @@ button.ladies-observe .ladies-ctl{display:none}
 @keyframes ladies-picks-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){
   .ex-look.is-ladies .ex-look-picks{animation:none}
+}
+
+/* Grand room: in-flow cluster so the new control does not sit on Arrange. */
+.ladies-rooms button.ladies-all{
+  width:44px;height:44px;min-width:44px;padding:0;border:0;border-radius:999px;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  background:transparent;color:var(--ui-ink, #efe9df);
+}
+.ladies-rooms .ladies-room.is-grand .ex-arrange-top{
+  grid-template-columns:auto minmax(0, 1fr) auto;
+}
+.ladies-rooms .ladies-room.is-grand .ex-arrange-top .ladies-head-end{
+  display:flex;align-items:center;justify-content:flex-end;justify-self:end;
+  position:static;min-width:0;gap:0;
+}
+.ladies-rooms .ladies-room.is-grand .ex-arrange-top button.ladies-all,
+.ladies-rooms .ladies-room.is-grand .ex-arrange-top button.ladies-observe{
+  position:static;top:auto;right:auto;transform:none;
+  width:44px;min-width:44px;height:44px;flex:0 0 44px;padding:0;
+}
+.ladies-rooms .ladies-room.is-grand .ex-arrange-top .ladies-full{flex:0 0 44px;width:44px}
+@media (min-width:721px) and (min-height:521px){
+  .ladies-rooms .ladies-room.is-grand .ex-arrange-top button.ladies-all,
+  .ladies-rooms .ladies-room.is-grand .ex-arrange-top button.ladies-observe{
+    width:auto;flex:0 0 auto;gap:4px;padding:0 4px;
+  }
+}
+
+/* Grand salon wall. One panel, mounted only while open. */
+.ladies-salon{
+  --m-l:calc(16px + env(safe-area-inset-left, 0px));
+  --m-r:calc(16px + env(safe-area-inset-right, 0px));
+  --gut:48px;
+  --cg:8px;
+  --rg:12px;
+  --head:24px;
+  --bar:calc(max(12px, env(safe-area-inset-top, 0px)) + 44px);
+  --foot:calc(24px + env(safe-area-inset-bottom, 0px));
+  --t:clamp(52px, min((100vw - var(--m-l) - var(--m-r) - var(--gut) - 4 * var(--cg)) / 4, (100dvh - var(--bar) - var(--foot) - var(--head) - 4 * var(--rg)) / 5), 148px);
+  position:fixed;inset:0;z-index:160;
+  display:flex;flex-direction:column;
+  color:#f6f0e8;background:transparent;
+  overflow:hidden;
+}
+.ladies-salon-ground{
+  position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(255,226,180,.05), transparent 60%),
+    #06060a;
+  animation:ladies-salon-ground 240ms cubic-bezier(.2,.7,.2,1) both;
+}
+.ladies-salon-bar{
+  position:relative;z-index:1;flex:0 0 auto;
+  display:flex;align-items:center;justify-content:space-between;
+  height:44px;margin-top:max(12px, env(safe-area-inset-top, 0px));
+  padding:0 var(--m-r) 0 var(--m-l);
+}
+.ladies-salon-kicker{
+  margin:0;font-family:var(--font);font-style:normal;font-weight:400;
+  font-size:12px;letter-spacing:.16em;font-variant-caps:all-small-caps;
+  color:#f6f0e8;
+}
+.ladies-salon-close{
+  width:44px;height:44px;padding:0;border:0;background:transparent;cursor:pointer;
+  color:#f6f0e8;font-size:22px;line-height:1;
+}
+.ladies-salon-stage{
+  position:relative;z-index:1;flex:1 1 auto;min-height:0;
+  display:flex;flex-direction:column;align-items:center;
+  padding:0 var(--m-r) var(--foot) var(--m-l);box-sizing:border-box;
+}
+.ladies-salon-stage::before{content:'';flex:0.84 1 0;width:100%}
+.ladies-salon-stage::after{content:'';flex:1 1 0;width:100%}
+.ladies-salon-board{width:max-content}
+.ladies-salon-row{display:contents}
+.ladies-salon-heads,
+.ladies-salon-grid{
+  display:grid;
+  grid-template-columns:var(--gut) repeat(4, var(--t));
+  column-gap:var(--cg);
+}
+.ladies-salon-heads{height:16px;margin-bottom:8px;align-items:center}
+.ladies-salon-grid{row-gap:var(--rg)}
+.ladies-salon-lady,
+.ladies-salon-pal{
+  font-family:var(--font);font-style:normal;font-weight:400;
+  font-size:11px;font-variant-caps:all-small-caps;line-height:1;
+  color:rgba(246,240,232,.72);
+}
+.ladies-salon-lady{text-align:center;letter-spacing:.14em}
+.ladies-salon-pal{justify-self:end;align-self:center;text-align:right;letter-spacing:.12em;white-space:nowrap}
+.ladies-salon-lady.is-current,
+.ladies-salon-pal.is-current{color:#f6f0e8}
+.ladies-salon-thumb{
+  width:var(--t);height:var(--t);padding:0;border:0;border-radius:0;
+  background:#0e0d12;cursor:pointer;display:block;
+  opacity:0;
+  animation:ladies-salon-rise 360ms cubic-bezier(.2,.7,.2,1) forwards;
+}
+.ladies-salon-lady,
+.ladies-salon-pal{
+  opacity:0;
+  animation:ladies-salon-rise 360ms cubic-bezier(.2,.7,.2,1) forwards;
+}
+.ladies-salon-lady,
+.ladies-salon-pal[data-row="0"],
+.ladies-salon-thumb[data-row="0"]{animation-delay:240ms}
+.ladies-salon-pal[data-row="1"],
+.ladies-salon-thumb[data-row="1"]{animation-delay:310ms}
+.ladies-salon-pal[data-row="2"],
+.ladies-salon-thumb[data-row="2"]{animation-delay:380ms}
+.ladies-salon-pal[data-row="3"],
+.ladies-salon-thumb[data-row="3"]{animation-delay:450ms}
+.ladies-salon-pal[data-row="4"],
+.ladies-salon-thumb[data-row="4"]{animation-delay:520ms}
+.ladies-salon-thumb img{
+  display:block;width:100%;height:100%;object-fit:cover;border-radius:0;background:#0e0d12;
+}
+.ladies-salon-thumb[aria-current="true"]{outline:1px solid #c4a484;outline-offset:3px}
+.ladies-salon-thumb:focus-visible,
+.ladies-salon-thumb[aria-current="true"]:focus-visible,
+.ladies-salon-close:focus-visible{
+  outline:2px solid rgba(246,240,232,.8);outline-offset:3px;
+}
+.ladies-salon.is-out{
+  animation:ladies-salon-out 200ms ease both;
+  pointer-events:none;
+}
+.ladies-salon.is-pick{pointer-events:none}
+.ladies-salon.is-pick .ladies-salon-ground,
+.ladies-salon.is-pick .ladies-salon-bar,
+.ladies-salon.is-pick .ladies-salon-lady,
+.ladies-salon.is-pick .ladies-salon-pal,
+.ladies-salon.is-pick .ladies-salon-thumb:not(.is-kept){
+  animation:ladies-salon-out 200ms ease both;
+}
+.ladies-salon.is-pick .ladies-salon-thumb.is-kept{
+  animation:none;opacity:1;transform:none;
+}
+.ladies-rooms.is-salon-dim:not(:has(.ex-look)) .ladies-pane .ladies-room,
+.ladies-rooms.is-salon-dim .ex-look.is-ladies .ex-look-stage{
+  opacity:0;transform:scale(.98);
+  transition:opacity 240ms cubic-bezier(.2,.7,.2,1), transform 240ms cubic-bezier(.2,.7,.2,1);
+}
+@media (min-width:721px){
+  .ladies-salon-lady,.ladies-salon-pal{font-size:12px}
+}
+@media (min-width:721px) and (min-height:521px){
+  .ladies-salon{
+    --m-l:calc(32px + env(safe-area-inset-left, 0px));
+    --m-r:calc(32px + env(safe-area-inset-right, 0px));
+    --gut:64px;--cg:16px;--rg:16px;
+  }
+}
+@media (min-width:1181px){
+  .ladies-salon{
+    --m-l:calc(48px + env(safe-area-inset-left, 0px));
+    --m-r:calc(48px + env(safe-area-inset-right, 0px));
+    --gut:72px;--cg:20px;--rg:20px;
+  }
+}
+@media (max-height:520px){
+  .ladies-salon{--t:52px;--cg:8px;--rg:8px;overflow-y:auto}
+  .ladies-salon-stage{flex:0 0 auto;min-height:auto;overflow:visible}
+  .ladies-salon-stage::before,.ladies-salon-stage::after{display:none}
+}
+@media (hover:hover) and (pointer:fine){
+  .ladies-salon-board:has(.ladies-salon-thumb[data-col="0"]:hover) .ladies-salon-lady[data-col="0"],
+  .ladies-salon-board:has(.ladies-salon-thumb[data-col="1"]:hover) .ladies-salon-lady[data-col="1"],
+  .ladies-salon-board:has(.ladies-salon-thumb[data-col="2"]:hover) .ladies-salon-lady[data-col="2"],
+  .ladies-salon-board:has(.ladies-salon-thumb[data-col="3"]:hover) .ladies-salon-lady[data-col="3"],
+  .ladies-salon-board:has(.ladies-salon-thumb[data-row="0"]:hover) .ladies-salon-pal[data-row="0"],
+  .ladies-salon-board:has(.ladies-salon-thumb[data-row="1"]:hover) .ladies-salon-pal[data-row="1"],
+  .ladies-salon-board:has(.ladies-salon-thumb[data-row="2"]:hover) .ladies-salon-pal[data-row="2"],
+  .ladies-salon-board:has(.ladies-salon-thumb[data-row="3"]:hover) .ladies-salon-pal[data-row="3"],
+  .ladies-salon-board:has(.ladies-salon-thumb[data-row="4"]:hover) .ladies-salon-pal[data-row="4"]{
+    color:#f6f0e8;
+  }
+}
+@keyframes ladies-salon-ground{from{opacity:0}to{opacity:1}}
+@keyframes ladies-salon-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes ladies-salon-out{to{opacity:0}}
+@keyframes ladies-salon-fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  .ladies-salon{animation:ladies-salon-fade 200ms linear both}
+  .ladies-salon.is-out{animation:ladies-salon-out 200ms linear both}
+  .ladies-salon-ground,
+  .ladies-salon-lady,
+  .ladies-salon-pal,
+  .ladies-salon-thumb{animation:none;opacity:1;transform:none}
+  .ladies-salon.is-pick .ladies-salon-ground,
+  .ladies-salon.is-pick .ladies-salon-bar,
+  .ladies-salon.is-pick .ladies-salon-lady,
+  .ladies-salon.is-pick .ladies-salon-pal,
+  .ladies-salon.is-pick .ladies-salon-thumb:not(.is-kept){
+    animation:ladies-salon-out 200ms linear both;
+  }
+  .ladies-rooms.is-salon-dim:not(:has(.ex-look)) .ladies-pane .ladies-room,
+  .ladies-rooms.is-salon-dim .ex-look.is-ladies .ex-look-stage{
+    transform:none !important;
+    transition:opacity 200ms linear !important;
+  }
 }

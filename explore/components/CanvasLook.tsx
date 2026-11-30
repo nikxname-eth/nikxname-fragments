@@ -29,7 +29,16 @@ type Props = {
   picks?: { id: string; src: string; label: string; spoken: string }[];
   activeId?: string;
   onPick?: (id: string) => void;
+  /** Grand room only. Opens the page salon wall instead of the mini-grid. */
+  onChoose?: () => void;
+  /** Grand salon wall is open over this look. */
+  wallOpen?: boolean;
+  /** Grand room only. The page calls this before a wall pick changes src. */
+  armPick?: { current: ArmPick | null };
 };
+
+export type LookRect = { left: number; top: number; width: number; height: number };
+export type ArmPick = (rect: LookRect, poster: string) => void;
 
 function prefersReduced() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -60,7 +69,7 @@ function mid(a: Pt, b: Pt): Pt {
 
 type Cover = { url: string; w: number; h: number; scale: number };
 
-export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint, poster, setView: triptych, ladies = false, from = null, picks, activeId, onPick }: Props) {
+export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint, poster, setView: triptych, ladies = false, from = null, picks, activeId, onPick, onChoose, wallOpen = false, armPick }: Props) {
   const [setOn, setSetOn] = useState(Boolean(triptych?.start));
   const stageRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -103,6 +112,11 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
   const midAsked = useRef(false);
   const coverRef = useRef<Cover | null>(null);
   const grew = useRef(false);
+  const skipGrow = useRef(false);
+  const pickFromRef = useRef<LookRect | null>(null);
+  const pickToken = useRef(0);
+  const pendingToken = useRef(0);
+  const posterEl = useRef<HTMLImageElement | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const pickTriggerRef = useRef<HTMLButtonElement>(null);
   const pickPopRef = useRef<HTMLDivElement>(null);
@@ -115,6 +129,21 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
   const commit = useCallback((next: View) => {
     viewRef.current = next;
     setView(next);
+  }, []);
+
+  const releasePickPoster = useCallback((fade: boolean) => {
+    const stage = stageRef.current;
+    if (stage) stage.style.opacity = '';
+    const el = posterEl.current;
+    posterEl.current = null;
+    if (!el) return;
+    if (!fade) {
+      el.remove();
+      return;
+    }
+    el.style.transition = 'opacity 200ms linear';
+    el.style.opacity = '0';
+    window.setTimeout(() => el.remove(), 220);
   }, []);
 
   const size = useCallback(() => {
@@ -196,7 +225,7 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
-      if (ladies && picksOpen) return;
+      if (ladies && (picksOpen || wallOpen)) return;
       if (e.key === 'Escape') {
         onClose();
         return;
@@ -243,7 +272,7 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
       document.body.style.overflow = prev;
       document.removeEventListener('keydown', onKey);
     };
-  }, [onClose, onPrev, onNext, commit, fitView, actualView, fitScale, setOn, ladies, picksOpen]);
+  }, [onClose, onPrev, onNext, commit, fitView, actualView, fitScale, setOn, ladies, picksOpen, wallOpen]);
 
   useEffect(() => {
     setLoaded(false);
@@ -254,7 +283,14 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     setCover(null);
     setCoverOn(false);
     setShown(stagesFor(src)?.fit || src);
-    if (grew.current) setOpening(false);
+    if (pickFromRef.current) {
+      skipGrow.current = false;
+      grew.current = false;
+      pendingToken.current = pickToken.current;
+    } else if (grew.current) {
+      skipGrow.current = true;
+      setOpening(false);
+    }
     viewRef.current = { x: 0, y: 0, scale: 1 };
     setView(viewRef.current);
   }, [src]);
@@ -331,6 +367,7 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
 
   useLayoutEffect(() => {
     if (!loaded || !ladies) return;
+    if (pickFromRef.current && pendingToken.current !== pickToken.current) return;
     const next = fitView();
     setFitScale(next.scale);
     if (holdFit.current) {
@@ -338,20 +375,31 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
       setArmed(true);
       return;
     }
+    if (skipGrow.current) {
+      skipGrow.current = false;
+      releasePickPoster(false);
+      commit(next);
+      setArmed(true);
+      return;
+    }
+    const start = pickFromRef.current ?? from;
+    const fromPick = Boolean(pickFromRef.current);
+    pickFromRef.current = null;
     if (!grew.current) {
       grew.current = true;
       const stage = stageRef.current;
       const { nw, nh } = size();
-      if (!prefersReduced() && from && stage && nw && nh) {
+      if (!prefersReduced() && start && stage && nw && nh) {
         const box = stage.getBoundingClientRect();
-        const s0 = Math.min(from.width / nw, from.height / nh, 1);
+        const s0 = Math.min(start.width / nw, start.height / nh, 1);
         commit({
-          x: from.left - box.left + (from.width - nw * s0) / 2,
-          y: from.top - box.top + (from.height - nh * s0) / 2,
+          x: start.left - box.left + (start.width - nw * s0) / 2,
+          y: start.top - box.top + (start.height - nh * s0) / 2,
           scale: s0,
         });
         setOpening(true);
         setArmed(true);
+        releasePickPoster(false);
         const raf = window.requestAnimationFrame(() => commit(fitView()));
         const done = window.setTimeout(() => setOpening(false), 430);
         return () => {
@@ -360,9 +408,44 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
         };
       }
     }
+    releasePickPoster(fromPick && prefersReduced());
     commit(next);
     setArmed(true);
-  }, [loaded, ladies, fitView, commit, from, size]);
+  }, [loaded, ladies, fitView, commit, from, size, releasePickPoster]);
+
+  useEffect(() => {
+    if (!ladies || !armPick) return undefined;
+    armPick.current = (rect, posterSrc) => {
+      pickFromRef.current = rect;
+      pickToken.current += 1;
+      const stage = stageRef.current;
+      if (stage) stage.style.opacity = '0';
+      posterEl.current?.remove();
+      const img = document.createElement('img');
+      img.src = posterSrc;
+      img.alt = '';
+      img.setAttribute('aria-hidden', 'true');
+      img.decoding = 'async';
+      img.style.position = 'fixed';
+      img.style.left = `${rect.left}px`;
+      img.style.top = `${rect.top}px`;
+      img.style.width = `${rect.width}px`;
+      img.style.height = `${rect.height}px`;
+      img.style.objectFit = 'cover';
+      img.style.zIndex = '120';
+      img.style.pointerEvents = 'none';
+      img.style.borderRadius = '0';
+      document.body.appendChild(img);
+      posterEl.current = img;
+    };
+    return () => {
+      if (armPick) armPick.current = null;
+      posterEl.current?.remove();
+      posterEl.current = null;
+      const stage = stageRef.current;
+      if (stage) stage.style.opacity = '';
+    };
+  }, [ladies, armPick]);
 
   useEffect(() => {
     if (!armed || !loaded || !stages || fullAsked.current || shown === stages.full) return;
@@ -657,22 +740,25 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
               </svg>
             </button>
           ) : null}
-          {ladies && picks && picks.length ? (
+          {ladies && ((picks && picks.length) || onChoose) ? (
             <>
               <button
                 ref={pickTriggerRef}
                 type="button"
                 className="ex-look-icon"
                 aria-label="Choose a work"
-                aria-expanded={picksOpen}
-                aria-haspopup="true"
-                onClick={() => setPicksOpen((open) => !open)}
+                aria-expanded={onChoose ? wallOpen : picksOpen}
+                aria-haspopup={onChoose ? 'dialog' : 'true'}
+                onClick={() => {
+                  if (onChoose) onChoose();
+                  else setPicksOpen((open) => !open);
+                }}
               >
                 <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
                   <path d="M4 4h6.2v6.2H4zM13.8 4H20v6.2h-6.2zM4 13.8h6.2V20H4zM13.8 13.8H20V20h-6.2z" fill="none" stroke="currentColor" strokeWidth="1.4" />
                 </svg>
               </button>
-              {picksOpen ? (
+              {!onChoose && picksOpen && picks ? (
                 <div ref={pickPopRef} className="ex-look-picks" role="group" aria-label="Choose a work">
                   {picks.map((item) => (
                     <button
@@ -764,6 +850,7 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
                 setLoaded(true);
               }}
               style={{ width: '100%', height: '100%' }}
+              onError={() => releasePickPoster(false)}
             />
           </div>
         ) : (
