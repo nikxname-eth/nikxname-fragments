@@ -25,6 +25,10 @@ type Props = {
   /** The Ladies only. Absent on Theatre and every other look. */
   ladies?: boolean;
   from?: { left: number; top: number; width: number; height: number } | null;
+  /** Hung works in the current Ladies room. Absent everywhere else. */
+  picks?: { id: string; src: string; label: string; spoken: string }[];
+  activeId?: string;
+  onPick?: (id: string) => void;
 };
 
 function prefersReduced() {
@@ -56,7 +60,7 @@ function mid(a: Pt, b: Pt): Pt {
 
 type Cover = { url: string; w: number; h: number; scale: number };
 
-export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint, poster, setView: triptych, ladies = false, from = null }: Props) {
+export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint, poster, setView: triptych, ladies = false, from = null, picks, activeId, onPick }: Props) {
   const [setOn, setSetOn] = useState(Boolean(triptych?.start));
   const stageRef = useRef<HTMLDivElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
@@ -80,6 +84,8 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
   const [armed, setArmed] = useState(false);
   const [opening, setOpening] = useState(false);
   const [quiet, setQuiet] = useState(false);
+  const [viewsOpen, setViewsOpen] = useState(true);
+  const [picksOpen, setPicksOpen] = useState(false);
   const [pinchDone, setPinchDone] = useState(false);
   const [pinchOn] = useState(() => {
     if (!ladies || typeof sessionStorage === 'undefined') return false;
@@ -98,6 +104,8 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
   const coverRef = useRef<Cover | null>(null);
   const grew = useRef(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const pickTriggerRef = useRef<HTMLButtonElement>(null);
+  const pickPopRef = useRef<HTMLDivElement>(null);
   const quietTimer = useRef(0);
   const fullWaitRef = useRef(false);
   natRef.current = nat;
@@ -188,6 +196,7 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
+      if (ladies && picksOpen) return;
       if (e.key === 'Escape') {
         onClose();
         return;
@@ -234,7 +243,7 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
       document.body.style.overflow = prev;
       document.removeEventListener('keydown', onKey);
     };
-  }, [onClose, onPrev, onNext, commit, fitView, actualView, fitScale, setOn]);
+  }, [onClose, onPrev, onNext, commit, fitView, actualView, fitScale, setOn, ladies, picksOpen]);
 
   useEffect(() => {
     setLoaded(false);
@@ -389,6 +398,76 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     if (quiet) setPinchDone(true);
   }, [quiet]);
 
+  const closePicks = useCallback(() => {
+    setPicksOpen(false);
+    window.setTimeout(() => pickTriggerRef.current?.focus(), 0);
+  }, []);
+
+  const picksFocused = useRef(false);
+  useEffect(() => {
+    if (!ladies || !picksOpen) {
+      picksFocused.current = false;
+      return;
+    }
+    if (picksFocused.current) return;
+    picksFocused.current = true;
+    const list = picks || [];
+    const at = Math.max(0, list.findIndex((item) => item.id === activeId));
+    pickPopRef.current?.querySelectorAll<HTMLButtonElement>('button')[at]?.focus();
+  }, [ladies, picksOpen, picks, activeId]);
+
+  useEffect(() => {
+    if (!ladies || !picksOpen) return;
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (pickPopRef.current?.contains(target) || pickTriggerRef.current?.contains(target)) return;
+      closePicks();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const pop = pickPopRef.current;
+      if (!pop) return;
+      const buttons = [...pop.querySelectorAll<HTMLButtonElement>('button')];
+      const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closePicks();
+        return;
+      }
+      if (e.key === 'Tab') {
+        if (!buttons.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const dir = e.shiftKey ? -1 : 1;
+        const next = i < 0 ? 0 : (i + dir + buttons.length) % buttons.length;
+        buttons[next]?.focus();
+        return;
+      }
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') {
+        if ((e.key === 'Enter' || e.key === ' ') && i >= 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          buttons[i].click();
+        }
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      const from = i < 0 ? 0 : i;
+      const next = e.key === 'ArrowRight' ? from + 1
+        : e.key === 'ArrowLeft' ? from - 1
+          : e.key === 'ArrowDown' ? from + 5
+            : from - 5;
+      if (next >= 0 && next < buttons.length) buttons[next]?.focus();
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, [ladies, picksOpen, closePicks]);
+
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -540,20 +619,82 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
               <span className="ex-set-toggle-label">{setOn ? 'Single' : 'All three'}</span>
             </button>
           ) : null}
-          <button type="button" className="ex-look-zoom" onClick={() => commit(fitView())}>
-            Fit
-          </button>
-          <button
-            type="button"
-            className={`ex-look-zoom${atActual ? ' is-on' : ''}`}
-            onClick={() => commit(actualView())}
-          >
-            100%
-          </button>
-          {stages && shown !== stages.full ? (
-            <button type="button" onClick={requestFull}>
-              Full
+          {!ladies || viewsOpen ? (
+            <>
+              <button type="button" className="ex-look-zoom" onClick={() => commit(fitView())}>
+                Fit
+              </button>
+              <button
+                type="button"
+                className={`ex-look-zoom${atActual ? ' is-on' : ''}`}
+                onClick={() => commit(actualView())}
+              >
+                100%
+              </button>
+              {stages && shown !== stages.full ? (
+                <button type="button" onClick={requestFull}>
+                  Full
+                </button>
+              ) : null}
+            </>
+          ) : null}
+          {ladies ? (
+            <button
+              type="button"
+              className="ex-look-icon"
+              aria-expanded={viewsOpen}
+              aria-label={viewsOpen ? 'Close view options' : 'View options'}
+              onClick={() => setViewsOpen((open) => !open)}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                <path
+                  d={viewsOpen ? 'M6 14.5 12 8.5l6 6' : 'M6 9.5 12 15.5l6-6'}
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                />
+              </svg>
             </button>
+          ) : null}
+          {ladies && picks && picks.length ? (
+            <>
+              <button
+                ref={pickTriggerRef}
+                type="button"
+                className="ex-look-icon"
+                aria-label="Choose a work"
+                aria-expanded={picksOpen}
+                aria-haspopup="true"
+                onClick={() => setPicksOpen((open) => !open)}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+                  <path d="M4 4h6.2v6.2H4zM13.8 4H20v6.2h-6.2zM4 13.8h6.2V20H4zM13.8 13.8H20V20h-6.2z" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                </svg>
+              </button>
+              {picksOpen ? (
+                <div ref={pickPopRef} className="ex-look-picks" role="group" aria-label="Choose a work">
+                  {picks.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="ex-look-pick-thumb"
+                      data-current={item.id === activeId ? 'true' : 'false'}
+                      aria-label={item.spoken}
+                      aria-current={item.id === activeId ? 'true' : undefined}
+                      onClick={() => {
+                        if (item.id !== activeId) onPick?.(item.id);
+                        closePicks();
+                      }}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img alt="" src={item.src} decoding="async" draggable={false} />
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </>
           ) : null}
           <button ref={closeRef} type="button" className="ex-look-close" onClick={onClose} aria-label="Close">
             ✕

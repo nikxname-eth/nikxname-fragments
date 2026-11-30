@@ -103,7 +103,7 @@
 .ladies-rooms.is-pale .ladies-grain{opacity:.035}
 .ladies-type{
   position:absolute;z-index:2;top:auto;left:0;right:0;
-  bottom:calc(var(--floor) + env(safe-area-inset-bottom) + 2px);margin:0;
+  bottom:calc(var(--controls, 96px) + 8px);margin:0;
   text-align:center;pointer-events:none;opacity:.4;
   font-family:var(--font);font-style:italic;font-size:10px;letter-spacing:.24em;
   text-transform:uppercase;color:rgba(236,228,216,.72);
@@ -201,7 +201,10 @@ button.ladies-frame{
 .ladies-nav{
   position:relative;z-index:6;display:flex;align-items:center;justify-content:center;gap:20px;
   width:100%;box-sizing:border-box;
-  padding:0 12px calc(32px + env(safe-area-inset-bottom));
+  padding:0 12px calc(66px + env(safe-area-inset-bottom));
+}
+@media (max-width:720px), (max-height:520px){
+  .ladies-nav{padding-bottom:calc(52px + env(safe-area-inset-bottom))}
 }
 .ladies-arrow{
   position:relative;flex:0 0 44px;width:44px;height:44px;padding:0;border:0;border-radius:50%;cursor:pointer;
@@ -897,7 +900,6 @@ button.ladies-observe:focus-visible{outline:1px solid #e4b3ae;outline-offset:3px
 .ex-look.is-ladies .ex-look-bar,
 .ex-look.is-ladies .ex-look-hint,
 .ex-look.is-ladies .ex-look-arrow{transition:opacity 240ms ease, visibility 240ms ease}
-.ex-look.is-ladies.is-quiet .ex-look-bar,
 .ex-look.is-ladies.is-quiet .ex-look-hint,
 .ex-look.is-ladies.is-quiet .ex-look-arrow{opacity:0;visibility:hidden}
 @keyframes ladies-observe-dim{from{background-color:rgba(6,6,10,0)}to{background-color:#06060a}}
@@ -909,7 +911,61 @@ button.ladies-observe:focus-visible{outline:1px solid #e4b3ae;outline-offset:3px
   .ex-look.is-ladies.is-opening .ex-look-piece{transition:none}
   .ex-look.is-ladies .ex-look-stage img,
   .ex-look.is-ladies .ex-look-piece > .ex-arrange-frame{transition:opacity 200ms linear}
-  .ex-look.is-ladies.is-quiet .ex-look-bar,
   .ex-look.is-ladies.is-quiet .ex-look-hint,
   .ex-look.is-ladies.is-quiet .ex-look-arrow{opacity:1;visibility:visible}
+}
+
+/* Observe label and the right-hand cluster. Icon-only below desktop and iPad. */
+.ladies-head-end{display:contents}
+button.ladies-observe .ladies-ctl{display:none}
+@media (min-width:721px) and (min-height:521px){
+  .ladies-rooms .ex-arrange-top,
+  .ladies-rooms.is-pale .ex-arrange-top{grid-template-columns:auto minmax(0,1fr) auto}
+  .ladies-head-end{display:flex;align-items:center;justify-content:flex-end;justify-self:end;min-width:0}
+  .ladies-tools{grid-template-columns:44px minmax(0,1fr) auto}
+  button.ladies-observe,
+  .ladies-tools button.ladies-observe{
+    position:static;top:auto;right:auto;transform:none;
+    width:auto;min-width:44px;min-height:44px;height:44px;gap:4px;padding:0 4px;
+  }
+  button.ladies-observe .ladies-ctl{display:inline}
+}
+
+/* Ladies Observe: view options and the room mini-grid. Theatre does not use .is-ladies. */
+.ex-look.is-ladies .ex-look-bar{z-index:3}
+.ex-look.is-ladies .ex-look-tools{position:relative}
+.ex-look.is-ladies .ex-look-tools button.ex-look-icon{
+  width:44px;min-width:44px;height:44px;padding:0;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.ex-look.is-ladies .ex-look-picks{
+  position:absolute;z-index:8;top:calc(100% + 6px);right:0;
+  display:grid;grid-template-columns:repeat(5, 56px);gap:8px;
+  width:max-content;max-width:calc(100vw - 24px);
+  padding:10px;background:#06060a;
+  border:1px solid rgba(196,164,132,.35);
+  animation:ladies-picks-in 200ms cubic-bezier(.2,.7,.2,1) both;
+}
+.ex-look.is-ladies .ex-look-tools button.ex-look-pick-thumb{
+  width:56px;min-width:44px;min-height:44px;height:auto;padding:0;
+  border:0;border-radius:0;background:transparent;
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+  color:rgba(246,240,232,.78);
+  font-family:var(--font);font-style:normal;font-size:9px;font-weight:400;
+  letter-spacing:.04em;line-height:1.15;text-transform:uppercase;text-align:center;
+}
+.ex-look.is-ladies .ex-look-pick-thumb img{
+  display:block;width:44px;height:44px;object-fit:cover;background:#0e0d12;
+}
+.ex-look.is-ladies .ex-look-pick-thumb[data-current='true'] img{box-shadow:0 0 0 1px #c4a484}
+.ex-look.is-ladies .ex-look-pick-thumb span{
+  display:block;max-width:56px;overflow-wrap:anywhere;
+}
+.ex-look.is-ladies .ex-look-pick-thumb:focus-visible,
+.ex-look.is-ladies .ex-look-icon:focus-visible{
+  outline:1px solid rgba(196,164,132,.7);outline-offset:3px;
+}
+@keyframes ladies-picks-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .ex-look.is-ladies .ex-look-picks{animation:none}
 }

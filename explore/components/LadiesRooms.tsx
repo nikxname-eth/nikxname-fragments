@@ -1284,6 +1284,17 @@ export function LadiesRooms() {
   const lookAt = lookWork ? lookOrder.findIndex((item) => item.id === lookWork.id) : -1;
   const lookPrev = lookAt > 0 ? lookOrder[lookAt - 1] : null;
   const lookNext = lookAt >= 0 && lookAt < lookOrder.length - 1 ? lookOrder[lookAt + 1] : null;
+  const lookPicks = lookHung
+    .map((id) => workById(id) as LadyWork | null)
+    .filter((item): item is LadyWork => Boolean(item))
+    .map((item) => ({
+      id: item.id,
+      src: item.src480,
+      label: salon
+        ? observeTitle(item)
+        : (palettes.find((pair) => pair[0] === item.palette)?.[1] || ''),
+      spoken: item.spoken,
+    }));
   const reelKey = salon ? shownKey : `${poseShown.join('|')}|${mem?.hang || ''}`;
 
   const fiveStack = !salon && (mem?.hang || '5') === '5' && phone;
@@ -1949,14 +1960,17 @@ export function LadiesRooms() {
               <span className="ladies-ctl">Arrange</span>
             </button>
           </div>
-          <button type="button" className="ladies-observe" aria-label="Observe" onClick={(e) => openFromControl(e.currentTarget)}>
-            <ObserveMark />
-          </button>
-          <button type="button" className="ladies-full" aria-label="Full view" onClick={openFull}>
+          <div className="ladies-head-end">
+            <button type="button" className="ladies-observe" aria-label="Observe" onClick={(e) => openFromControl(e.currentTarget)}>
+              <ObserveMark />
+              <span className="ladies-ctl">Observe</span>
+            </button>
+            <button type="button" className="ladies-full" aria-label="Full view" onClick={openFull}>
             <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
               <path d="M3 6.5V3.5h3M10 3.5h3v3M13 9.5v3h-3M6 12.5H3v-3" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
             </svg>
-          </button>
+            </button>
+          </div>
         </header>
         <div
           className={`ladies-stage${isSalon ? ' is-grand' : ''}`}
@@ -2087,12 +2101,14 @@ export function LadiesRooms() {
                   <span className="ladies-ctl">Arrange</span>
                 </button>
               </div>
-              <button type="button" className="ladies-observe" aria-label="Observe" onClick={(e) => openFromControl(e.currentTarget)}>
-                <ObserveMark />
-              </button>
-              <button
-                type="button"
-                className="ladies-exit"
+              <div className="ladies-head-end">
+                <button type="button" className="ladies-observe" aria-label="Observe" onClick={(e) => openFromControl(e.currentTarget)}>
+                  <ObserveMark />
+                  <span className="ladies-ctl">Observe</span>
+                </button>
+                <button
+                  type="button"
+                  className="ladies-exit"
                 aria-label="Exit"
                 onClick={() => {
                   setFull(false);
@@ -2101,7 +2117,8 @@ export function LadiesRooms() {
                 }}
               >
                 ×
-              </button>
+                </button>
+              </div>
             </div>
           ) : null}
           {(full || swapOn) && livePane ? (
@@ -2468,6 +2485,9 @@ export function LadiesRooms() {
           onClose={closeLook}
           onPrev={lookPrev ? () => stepLook(lookPrev.id) : undefined}
           onNext={lookNext ? () => stepLook(lookNext.id) : undefined}
+          picks={lookPicks}
+          activeId={lookWork.id}
+          onPick={stepLook}
         />
       ) : null}
     </main>
