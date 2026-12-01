@@ -1,6 +1,5 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
-import type { ArmPick } from './CanvasLook';
 import { WayArrow } from './Marks';
 import { frameCssVars, type FrameTone } from '../lib/frameFinish';
 import { layoutFor } from '../lib/hang-layouts';
@@ -36,18 +35,9 @@ type Motion = 'move' | 'push' | 'fade';
 type PoseMemory = { hang: string; shade: number; wall: string; tone: FrameTone; mat: 0 | 1 | 2; size: number };
 type Spot = { x: number; y: number; w: number; h: number };
 type GridChoice = { cols: number; rows: number; tip: string };
-type OrderName = 'spectrum' | 'mirror' | 'checkerboard' | 'sweep' | 'sitter' | 'shuffle';
-type SystemName = 'spectrum' | 'mirror' | 'checkerboard' | 'sweep' | 'sitter';
-type ArrangeSettings = {
-  sitter: string | null;
-  lastSystem: SystemName | null;
-};
-type HangMemory = {
-  byKey: Record<string, string[][]>;
-  shuffle: string[][];
-  sitters: string[];
-  lastSystem: SystemName | null;
-};
+type OrderName = 'spectrum' | 'checkerboard' | 'sweep' | 'shuffle';
+type HangSlot = { lists: string[][]; phase: number };
+type HangMemory = { byKey: Record<string, HangSlot> };
 type RoomInfo = { id: string; name: string; type: string; typeLabel: string; salon?: boolean };
 
 const works = WORKS as LadyWork[];
@@ -79,10 +69,8 @@ const POSE_FACE = ['eye', 'ear', 'cheek', 'lips'];
 const names = NAMES as Record<string, string>;
 const ORDER_CHOICES: { id: OrderName; label: string }[] = [
   { id: 'spectrum', label: 'Spectrum' },
-  { id: 'mirror', label: 'Mirror' },
   { id: 'checkerboard', label: 'Checkerboard' },
   { id: 'sweep', label: 'Sweep' },
-  { id: 'sitter', label: 'Sitter' },
   { id: 'shuffle', label: 'Shuffle' },
 ];
 const POSE_HANGS = [
@@ -384,7 +372,6 @@ function shuffle(ids: string[]) {
 }
 
 const WORK_IDS = POSE_FACE.flatMap((pose) => VALUE.map((palette) => `${pose}-${palette}`));
-const WORK_SET = new Set(WORK_IDS);
 function exchangeAt(list: string[], from: number, id: string) {
   const to = list.indexOf(id);
   if (from < 0 || to < 0 || from === to) return list;
@@ -585,7 +572,6 @@ function Framed({
   picked = false,
   from = null,
   frameRef,
-  marked = false,
   only480 = false,
 }: {
   work: LadyWork;
@@ -601,7 +587,6 @@ function Framed({
   picked?: boolean;
   from?: LadyWork | null;
   frameRef?: (node: HTMLElement | null) => void;
-  marked?: boolean;
   only480?: boolean;
 }) {
   const { border, pad, sk } = frameBox(tile, mat, Boolean(full));
@@ -613,8 +598,8 @@ function Framed({
     ['--sk' as string]: sk.toFixed(3),
     ['--i' as string]: String(index),
   };
-  const className = `ladies-frame${picked ? ' is-picked' : ''}${marked ? ' is-sitter' : ''}`;
-  const label = marked ? `${work.spoken}, sitter` : work.spoken;
+  const className = `ladies-frame${picked ? ' is-picked' : ''}`;
+  const label = work.spoken;
   const image = blurSrc ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img alt="" src={work.src480} decoding="async" draggable={false} />
@@ -1217,7 +1202,7 @@ export function LadiesRooms() {
   const openingVisible = openingHang(openingShape.cols, openingShape.rows);
   const openingOrder = [...openingVisible, ...WORK_IDS.filter((id) => !openingVisible.includes(id))];
   const [arrange, setArrange] = useState<OrderName>('spectrum');
-  const [settings, setSettings] = useState<ArrangeSettings>({ sitter: null, lastSystem: 'spectrum' });
+  const [poseArrange, setPoseArrange] = useState<OrderName[]>(() => poses.map(() => 'spectrum' as OrderName));
   const [order, setOrder] = useState<string[]>(openingOrder);
   const [yours, setYours] = useState(false);
   const [grid, setGrid] = useState<GridChoice>(openingGrid);
@@ -1229,7 +1214,7 @@ export function LadiesRooms() {
   const [full, setFull] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const [look, setLook] = useState<{ id: string; from: { left: number; top: number; width: number; height: number } | null } | null>(null);
-  const [salonOpen, setSalonOpen] = useState<{ via: 'header' | 'observe'; currentId: string | null } | null>(null);
+  const [salonOpen, setSalonOpen] = useState<{ currentId: string | null } | null>(null);
   const [salonPhase, setSalonPhase] = useState<'in' | 'out' | 'pick'>('in');
   const [salonKept, setSalonKept] = useState<string | null>(null);
   const [sizeDrag, setSizeDrag] = useState(false);
@@ -1247,12 +1232,15 @@ export function LadiesRooms() {
   const changeRef = useRef<HTMLButtonElement>(null);
   const orderRef = useRef<string[]>(order);
   const arrangeRef = useRef<OrderName>(arrange);
-  const settingsRef = useRef<ArrangeSettings>(settings);
+  const poseArrangeRef = useRef<OrderName[]>(poseArrange);
   const hangMemory = useRef<HangMemory>({
-    byKey: { [`${openingShape.cols}x${openingShape.rows}:spectrum`]: [openingVisible] },
-    shuffle: [],
-    sitters: [],
-    lastSystem: 'spectrum',
+    byKey: {
+      [`${openingShape.cols}x${openingShape.rows}:spectrum`]: { lists: [openingVisible], phase: 0 },
+      ...Object.fromEntries(poses.map(([pose]) => [
+        `${pose}:5x1:spectrum`,
+        { lists: [VALUE.map((palette) => `${pose}-${palette}`)], phase: 0 },
+      ])),
+    },
   });
   const shapeRef = useRef<string | null>(null);
   const timer = useRef(0);
@@ -1267,7 +1255,6 @@ export function LadiesRooms() {
   salonOpenRef.current = salonOpen;
   const salonTriggerRef = useRef<HTMLButtonElement>(null);
   const salonRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
-  const armPickRef = useRef<ArmPick | null>(null);
 
   const eye = works.find((work) => work.id === 'eye-blanc');
 
@@ -1466,7 +1453,7 @@ export function LadiesRooms() {
   const flowCount = flowCols * flowRows;
   orderRef.current = order;
   arrangeRef.current = arrange;
-  settingsRef.current = settings;
+  poseArrangeRef.current = poseArrange;
   const shownIds = order.slice(0, flowCount);
   const shownKey = `${shownIds.join('|')}|${flowCols}x${flowRows}`;
   const poseShown = poseIndex >= 0 ? (poseHung[poseIndex] || []).slice(0, layout.count) : [];
@@ -1485,11 +1472,13 @@ export function LadiesRooms() {
     .map((item) => ({
       id: item.id,
       src: item.src480,
-      label: salon
-        ? observeTitle(item)
-        : (palettes.find((pair) => pair[0] === item.palette)?.[1] || ''),
+      label: palettes.find((pair) => pair[0] === item.palette)?.[1] || '',
       spoken: item.spoken,
     }));
+  const grandPicks = SALON_ROWS.flatMap((row) => SALON_LADIES.map((lady) => {
+    const item = workById(`${lady.pose}-${row.palette}`) as LadyWork;
+    return { id: item.id, src: item.src480, label: '', spoken: item.spoken };
+  }));
   const reelKey = salon ? shownKey : `${poseShown.join('|')}|${mem?.hang || ''}`;
 
   const fiveStack = !salon && (mem?.hang || '5') === '5' && phone;
@@ -1585,9 +1574,6 @@ export function LadiesRooms() {
     shapeRef.current = key;
     const rolled = drawHang(arrangeRef.current, flowCols, flowRows, hangMemory.current);
     hangMemory.current = rolled.memory;
-    const nextSettings = { sitter: rolled.sitter, lastSystem: rolled.system };
-    settingsRef.current = nextSettings;
-    setSettings(nextSettings);
     const next = rolled.ids;
     const prev = orderRef.current;
     const count = flowCols * flowRows;
@@ -1603,6 +1589,28 @@ export function LadiesRooms() {
     }
     setOrder(next);
   }, [flowCols, flowRows, salon]);
+
+  const poseHangKey = memory.map((item) => item.hang).join('|');
+  const poseShapeRef = useRef<string[] | null>(null);
+  useEffect(() => {
+    const shapes = poseHangKey.split('|');
+    if (!poseShapeRef.current) {
+      poseShapeRef.current = shapes;
+      return;
+    }
+    const prevShapes = poseShapeRef.current;
+    shapes.forEach((hangId, i) => {
+      if (prevShapes[i] === hangId) return;
+      const layout = layoutFor(hangId);
+      const lady = poses[i]?.[0];
+      if (!lady) return;
+      const name = poseArrangeRef.current[i] || 'spectrum';
+      const rolled = drawHang(name, layout.cols, layout.rows, hangMemory.current, Math.random, { lady });
+      hangMemory.current = rolled.memory;
+      setPoseHung((lists) => lists.map((list, at) => (at === i ? rolled.ids : list)));
+    });
+    poseShapeRef.current = shapes;
+  }, [poseHangKey]);
 
   useEffect(() => {
     if (scene.kind !== 'room' || !room) {
@@ -1797,17 +1805,12 @@ export function LadiesRooms() {
   useEffect(() => {
     if (!salonOpen || salonPhase === 'in') return undefined;
     const phase = salonPhase;
-    const session = salonOpen;
     const kept = salonKept;
     const id = window.setTimeout(() => {
       const rect = salonRectRef.current;
-      if (phase === 'pick' && kept) {
+      if (phase === 'pick' && kept && rect) {
         const work = workById(kept) as LadyWork | null;
-        if (work && session.via === 'observe' && lookRef.current && work.id !== lookRef.current.id && rect) {
-          armPickRef.current?.(rect, work.src480);
-          try { sessionStorage.setItem(LOOK_LAST, work.id); } catch { /* private mode */ }
-          setLook({ id: work.id, from: null });
-        } else if (work && session.via === 'header' && rect) {
+        if (work) {
           setOptionsOpen(false);
           returnFocus.current = null;
           setSwapOn(false);
@@ -1818,20 +1821,11 @@ export function LadiesRooms() {
           setLook({ id: work.id, from: rect.width > 2 ? rect : null });
         }
       }
-      const backToObserve = phase === 'out' && session.via === 'observe' && Boolean(lookRef.current);
-      const backToHeader = phase === 'out' && session.via === 'header';
+      const backToHeader = phase === 'out';
       setSalonOpen(null);
       setSalonPhase('in');
       setSalonKept(null);
-      if (backToObserve || backToHeader) {
-        window.setTimeout(() => {
-          if (backToObserve) {
-            document.querySelector<HTMLButtonElement>('.ex-look.is-ladies button[aria-label="Choose a work"]')?.focus();
-          } else {
-            salonTriggerRef.current?.focus();
-          }
-        }, 0);
-      }
+      if (backToHeader) window.setTimeout(() => salonTriggerRef.current?.focus(), 0);
     }, 200);
     return () => window.clearTimeout(id);
   }, [salonPhase, salonOpen, salonKept]);
@@ -1903,27 +1897,21 @@ export function LadiesRooms() {
   const chooseOrder = (name: OrderName) => {
     const rolled = drawHang(name, flowCols, flowRows, hangMemory.current);
     hangMemory.current = rolled.memory;
-    const nextSettings = { sitter: rolled.sitter, lastSystem: rolled.system };
     arrangeRef.current = name;
-    settingsRef.current = nextSettings;
     setArrange(name);
-    setSettings(nextSettings);
     commitHang(rolled.ids, flowCols * flowRows);
   };
 
-  const openSalon = (via: 'header' | 'observe') => {
+  const openSalon = () => {
     if (salonOpenRef.current) return;
     let currentId: string | null = null;
-    if (via === 'observe' && lookRef.current) currentId = lookRef.current.id;
-    else {
-      try {
-        const stored = sessionStorage.getItem(LOOK_LAST) || '';
-        if (stored && workById(stored)) currentId = stored;
-      } catch { /* private mode */ }
-    }
+    try {
+      const stored = sessionStorage.getItem(LOOK_LAST) || '';
+      if (stored && workById(stored)) currentId = stored;
+    } catch { /* private mode */ }
     setSalonKept(null);
     setSalonPhase('in');
-    setSalonOpen({ via, currentId });
+    setSalonOpen({ currentId });
   };
 
   const renderRoom = (index: number, livePane: boolean) => {
@@ -2101,15 +2089,26 @@ export function LadiesRooms() {
       if (box.w < 40) return true;
       return fitTiles(box.w, box.h, item.showCols, item.showRows, narrow, false, 1).tile >= 64;
     });
-    const optionTabs: OptionTab[] = isSalon ? ['hang', 'order', 'wall', 'frame'] : ['hang', 'wall', 'frame'];
+    const optionTabs: OptionTab[] = ['hang', 'order', 'wall', 'frame'];
     const activeTab = optionTabs.includes(optionTab) ? optionTab : 'hang';
     const prevRoom = index > 0 ? roomById(visit[index - 1]) : null;
     const nextRoom = roomById(visit[index + 1]);
     const sizeValue = isSalon ? salonSize : poseMem?.size ?? 0.75;
+    const roomOrder = isSalon ? arrange : (poseArrange[localPose] || 'spectrum');
+    const applyOrder = (name: OrderName) => {
+      if (isSalon) {
+        chooseOrder(name);
+        return;
+      }
+      if (localPose < 0) return;
+      const rolled = drawHang(name, hang.cols, hang.rows, hangMemory.current, Math.random, { lady: current.id });
+      hangMemory.current = rolled.memory;
+      const nextArrange = poseArrangeRef.current.map((item, at) => (at === localPose ? name : item));
+      poseArrangeRef.current = nextArrange;
+      setPoseArrange(nextArrange);
+      setPoseHung((lists) => lists.map((list, at) => (at === localPose ? rolled.ids : list)));
+    };
 
-    const sitterOn = isSalon && (arrange === 'sitter' || (arrange === 'shuffle' && settings.lastSystem === 'sitter'));
-    const sitterId = settings.sitter && WORK_SET.has(settings.sitter) ? settings.sitter : 'lips-rouge';
-    const sitterAt = viewIds.indexOf(sitterId);
     const only480 = isSalon && allTwenty && narrow;
     const roomTitle = isSalon ? (yours ? 'Your hang' : 'All twenty..') : current.name;
     const ink = uiInk(hex || '#1c1a17');
@@ -2124,7 +2123,6 @@ export function LadiesRooms() {
           const interactive = true;
           const fromId = blend?.[i];
           const from = fromId ? (workById(fromId) as LadyWork | null) : null;
-          const marked = sitterOn && i === sitterAt;
           const frame = (
             <Framed
               key={`slot-${i}`}
@@ -2138,7 +2136,6 @@ export function LadiesRooms() {
               interactive={interactive}
               picked={swapOn && picked === i}
               from={from}
-              marked={marked}
               only480={only480}
               onPick={() => {
                 if (isSalon || swapOn) chooseFrame(i);
@@ -2179,7 +2176,7 @@ export function LadiesRooms() {
     return (
       <div
         className={`ladies-room${localPale ? ' is-pale' : ''}${isSalon ? ' is-grand' : ''}`}
-        data-order={isSalon ? arrange : undefined}
+        data-order={roomOrder}
         data-ink-shadow={ink.shadow === 'none' ? '0' : '1'}
         style={{
           ...frameStyle,
@@ -2214,25 +2211,20 @@ export function LadiesRooms() {
             </button>
           </div>
           <div className="ladies-head-end">
-            {isSalon && livePane ? (
-              <button
-                ref={salonTriggerRef}
-                type="button"
-                className="ladies-all"
-                aria-label="All the Ladies"
-                aria-haspopup="dialog"
-                aria-expanded={salonOpen != null}
-                onClick={() => openSalon('header')}
-              >
-                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden>
-                  <path d="M4 4h6.2v6.2H4zM13.8 4H20v6.2h-6.2zM4 13.8h6.2V20H4zM13.8 13.8H20V20h-6.2z" fill="none" stroke="currentColor" strokeWidth="1.4" />
-                </svg>
-                <span className="ladies-ctl">All the Ladies</span>
-              </button>
-            ) : null}
-            <button type="button" className="ladies-observe" aria-label="Observe" onClick={(e) => openFromControl(e.currentTarget)}>
+            <button
+              ref={isSalon && livePane ? salonTriggerRef : undefined}
+              type="button"
+              className="ladies-observe"
+              aria-label={isSalon ? 'Observe all' : 'Observe'}
+              aria-haspopup={isSalon ? 'dialog' : undefined}
+              aria-expanded={isSalon ? salonOpen != null : undefined}
+              onClick={(e) => {
+                if (isSalon) openSalon();
+                else openFromControl(e.currentTarget);
+              }}
+            >
               <ObserveMark />
-              <span className="ladies-ctl">Observe</span>
+              <span className="ladies-ctl">{isSalon ? 'Observe all' : 'Observe'}</span>
             </button>
             <button type="button" className="ladies-full" aria-label="Full view" onClick={openFull}>
             <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden>
@@ -2520,7 +2512,7 @@ export function LadiesRooms() {
                   }}
                 />
               ) : null}
-              {activeTab === 'order' && isSalon ? (
+              {activeTab === 'order' ? (
                 <div className="ladies-options-row" role="radiogroup" aria-label="Order">
                   {ORDER_CHOICES.map((item) => (
                     <button
@@ -2528,8 +2520,8 @@ export function LadiesRooms() {
                       type="button"
                       role="radio"
                       className="ladies-options-choice"
-                      aria-checked={arrange === item.id}
-                      onClick={() => chooseOrder(item.id)}
+                      aria-checked={roomOrder === item.id}
+                      onClick={() => applyOrder(item.id)}
                     >
                       {item.label}
                     </button>
@@ -2754,12 +2746,11 @@ export function LadiesRooms() {
           onClose={closeLook}
           onPrev={lookPrev ? () => stepLook(lookPrev.id) : undefined}
           onNext={lookNext ? () => stepLook(lookNext.id) : undefined}
-          picks={salon ? undefined : lookPicks}
+          picks={salon ? grandPicks : lookPicks}
+          pickCols={salon ? 4 : 5}
           activeId={lookWork.id}
           onPick={stepLook}
-          onChoose={salon ? () => openSalon('observe') : undefined}
           wallOpen={Boolean(salonOpen)}
-          armPick={salon ? armPickRef : undefined}
         />
       ) : null}
       {salonOpen ? (
@@ -2773,10 +2764,6 @@ export function LadiesRooms() {
           }}
           onPick={(work, el) => {
             if (!salonOpen || salonPhase !== 'in') return;
-            if (salonOpen.via === 'observe' && lookRef.current?.id === work.id) {
-              setSalonPhase('out');
-              return;
-            }
             const rect = el.getBoundingClientRect();
             salonRectRef.current = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
             setSalonKept(work.id);

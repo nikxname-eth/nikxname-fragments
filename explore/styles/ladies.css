@@ -230,7 +230,6 @@ button.ladies-frame{
 .ladies-dot i{width:7px;height:7px;border-radius:50%;background:var(--ui-ink-soft, rgba(239,233,223,.72));box-shadow:var(--ui-shadow, none)}
 .ladies-dot[aria-current='true'] i{background:var(--ui-ink, #efe9df)}
 .ladies-dot:focus-visible{outline:1px solid rgba(196,164,132,.7);outline-offset:2px}
-.ladies-frame.is-sitter{outline:1px solid #c5c9ce;outline-offset:2px}
 
 .ladies-hall{
   position:absolute;inset:0;overflow:hidden;touch-action:pan-y;
@@ -917,8 +916,7 @@ button.ladies-observe:focus-visible{outline:1px solid #e4b3ae;outline-offset:3px
 
 /* Observe label and the right-hand cluster. Icon-only below desktop and iPad. */
 .ladies-head-end{display:contents}
-button.ladies-observe .ladies-ctl,
-button.ladies-all .ladies-ctl{display:none}
+button.ladies-observe .ladies-ctl{display:none}
 @media (min-width:721px) and (min-height:521px){
   .ladies-rooms .ex-arrange-top,
   .ladies-rooms.is-pale .ex-arrange-top{grid-template-columns:auto minmax(0,1fr) auto}
@@ -929,8 +927,7 @@ button.ladies-all .ladies-ctl{display:none}
     position:static;top:auto;right:auto;transform:none;
     width:auto;min-width:44px;min-height:44px;height:44px;gap:4px;padding:0 4px;
   }
-  button.ladies-observe .ladies-ctl,
-  button.ladies-all .ladies-ctl{display:inline}
+  button.ladies-observe .ladies-ctl{display:inline}
 }
 
 /* Ladies Observe: view options and the room mini-grid. Theatre does not use .is-ladies. */
@@ -972,12 +969,90 @@ button.ladies-all .ladies-ctl{display:none}
   .ex-look.is-ladies .ex-look-picks{animation:none}
 }
 
-/* Grand room: in-flow cluster so the new control does not sit on Arrange. */
-.ladies-rooms button.ladies-all{
-  width:44px;height:44px;min-width:44px;padding:0;border:0;border-radius:999px;cursor:pointer;
-  display:inline-flex;align-items:center;justify-content:center;gap:4px;
-  background:transparent;color:var(--ui-ink, #efe9df);
+/* Grand Observe: the same popover, laid out as the 4×5 wall. */
+.ex-look.is-ladies .ex-look-picks.is-grand{
+  /* Bar padding is 16px, so -4px lands the panel 12px from the viewport. */
+  right:-4px;
+  grid-template-columns:52px repeat(4, clamp(44px, 14vw, 56px));
+  grid-template-rows:16px repeat(5, clamp(44px, 14vw, 56px));
+  gap:6px;
+  padding:12px 15px 14px;
+  max-width:calc(100vw - 24px);
+  background:#06060a;
+  color:rgba(246,240,232,.72);
 }
+.ex-look.is-ladies .ex-look-picks.is-grand .ex-look-pick-head,
+.ex-look.is-ladies .ex-look-picks.is-grand .ex-look-pick-row,
+.ex-look.is-ladies .ex-look-picks.is-grand .ex-look-pick-gap{
+  font-family:var(--font);font-style:normal;font-weight:400;
+  font-size:11px;font-variant-caps:all-small-caps;letter-spacing:.08em;line-height:16px;
+  color:rgba(246,240,232,.72);
+}
+.ex-look.is-ladies .ex-look-picks.is-grand .ex-look-pick-head{text-align:center}
+.ex-look.is-ladies .ex-look-picks.is-grand .ex-look-pick-row{
+  justify-self:end;align-self:center;text-align:right;white-space:nowrap;
+}
+.ex-look.is-ladies .ex-look-picks.is-grand button.ex-look-pick-thumb{
+  width:100%;min-width:44px;min-height:44px;height:auto;gap:0;padding:0;
+}
+.ex-look.is-ladies .ex-look-picks.is-grand .ex-look-pick-thumb img{
+  width:100%;height:auto;aspect-ratio:1;min-width:44px;min-height:44px;
+  box-shadow:none;
+}
+.ex-look.is-ladies .ex-look-picks.is-grand .ex-look-pick-thumb[data-current='true']{
+  outline:1px solid #c4a484;outline-offset:3px;
+}
+.ex-look.is-ladies .ex-look-picks.is-grand .ex-look-pick-thumb:focus-visible,
+.ex-look.is-ladies .ex-look-picks.is-grand .ex-look-pick-thumb[data-current='true']:focus-visible{
+  outline:2px solid rgba(246,240,232,.8);outline-offset:3px;
+}
+@media (max-height:520px){
+  .ex-look.is-ladies .ex-look-picks.is-grand{
+    max-height:calc(100dvh - 60px - 12px);
+    overflow-y:auto;
+  }
+}
+
+/* Ladies zoom. Hidden below iPad. Other viewers do not render it. */
+.ex-look.is-ladies .ex-look-zoom-range{
+  display:none;
+  appearance:none;-webkit-appearance:none;
+  width:120px;height:44px;margin:0;padding:0;
+  background:transparent;border:0;border-radius:0;
+  cursor:pointer;accent-color:transparent;
+}
+.ex-look.is-ladies .ex-look-zoom-range:focus{outline:none}
+.ex-look.is-ladies .ex-look-zoom-range:focus-visible{
+  outline:1px solid rgba(246,240,232,.8);outline-offset:3px;
+}
+.ex-look.is-ladies .ex-look-zoom-range::-webkit-slider-runnable-track{
+  height:1px;background:rgba(246,240,232,.3);border:0;
+}
+.ex-look.is-ladies .ex-look-zoom-range::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;
+  width:10px;height:10px;margin-top:-4.5px;
+  border:0;border-radius:50%;background:#c4a484;cursor:pointer;
+}
+.ex-look.is-ladies .ex-look-zoom-range::-moz-range-track{
+  height:1px;background:rgba(246,240,232,.3);border:0;
+}
+.ex-look.is-ladies .ex-look-zoom-range::-moz-range-progress{background:transparent;height:1px}
+.ex-look.is-ladies .ex-look-zoom-range::-moz-range-thumb{
+  width:10px;height:10px;border:0;border-radius:50%;background:#c4a484;cursor:pointer;
+}
+@media (min-width:721px) and (min-height:521px){
+  .ex-look.is-ladies .ex-look-zoom-range{display:block;width:96px}
+}
+@media (min-width:1181px) and (min-height:521px){
+  .ex-look.is-ladies .ex-look-zoom-range{width:120px}
+}
+@media (prefers-reduced-motion:reduce){
+  .ex-look.is-ladies .ex-look-zoom-range,
+  .ex-look.is-ladies .ex-look-zoom-range::-webkit-slider-thumb,
+  .ex-look.is-ladies .ex-look-zoom-range::-moz-range-thumb{transition:none}
+}
+
+/* Grand room: in-flow cluster. Observe all and Full, 44px, gap 0. */
 .ladies-rooms .ladies-room.is-grand .ex-arrange-top{
   grid-template-columns:auto minmax(0, 1fr) auto;
 }
@@ -985,14 +1060,12 @@ button.ladies-all .ladies-ctl{display:none}
   display:flex;align-items:center;justify-content:flex-end;justify-self:end;
   position:static;min-width:0;gap:0;
 }
-.ladies-rooms .ladies-room.is-grand .ex-arrange-top button.ladies-all,
 .ladies-rooms .ladies-room.is-grand .ex-arrange-top button.ladies-observe{
   position:static;top:auto;right:auto;transform:none;
   width:44px;min-width:44px;height:44px;flex:0 0 44px;padding:0;
 }
 .ladies-rooms .ladies-room.is-grand .ex-arrange-top .ladies-full{flex:0 0 44px;width:44px}
 @media (min-width:721px) and (min-height:521px){
-  .ladies-rooms .ladies-room.is-grand .ex-arrange-top button.ladies-all,
   .ladies-rooms .ladies-room.is-grand .ex-arrange-top button.ladies-observe{
     width:auto;flex:0 0 auto;gap:4px;padding:0 4px;
   }

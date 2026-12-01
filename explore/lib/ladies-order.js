@@ -1,12 +1,32 @@
 /**
- * Grand-room arrangement. Every tap draws new settings and a valid hang.
- * Pose ids and file names stay as they are. Only the cell order changes.
+ * Ladies hang orders. Phase 0 is the canonical grid for each shape.
+ * Later phases rotate the fair subset, the direction, and the Ladies.
+ * Pose ids stay as they are. Only the cell order changes.
  */
 
-const POSES = ['eye', 'ear', 'cheek', 'lips'];
-const VALUE = ['blanc', 'mono', 'blush', 'rouge', 'noir'];
-const LIGHT = ['blanc', 'mono'];
-const DARK = ['rouge', 'noir'];
+const LADIES = ['eye', 'ear', 'cheek', 'lips'];
+const S = ['blanc', 'mono', 'blush', 'rouge', 'noir'];
+const LIGHTS = ['blanc', 'mono', 'blush'];
+const DARKS = ['rouge', 'noir'];
+const PAIRS = [[0, 2], [1, 3], [2, 4], [0, 3], [1, 4]];
+const TRIPLES = [[0, 2, 4], [0, 1, 3], [1, 3, 4], [0, 2, 3], [1, 2, 4]];
+const OMIT = [2, 0, 4, 1, 3];
+
+/** Checker phase-0 Ladies. Later phases rotate these indexes. */
+const CHECKER_BASE = {
+  '2x2': [0, 1, 2, 3],
+  '3x1': [0, 1, 2],
+  '3x2': [0, 1, 2, 3, 0, 3],
+  '3x3': [0, 1, 2, 3, 0, 3, 1, 2, 0],
+};
+
+function mod(n, m) {
+  return ((n % m) + m) % m;
+}
+
+function workId(lady, palette) {
+  return `${lady}-${palette}`;
+}
 
 function shuffle(list, rng) {
   const next = [...list];
@@ -19,98 +39,422 @@ function shuffle(list, rng) {
   return next;
 }
 
-function pick(rng, list) {
-  return list[Math.floor(rng() * list.length)];
-}
-
-function gcd(a, b) {
-  let x = Math.abs(a);
-  let y = Math.abs(b);
-  while (y) {
-    const t = y;
-    y = x % t;
-    x = t;
+/** Fair palette subset of size k at phase p. */
+function fairPalette(k, p) {
+  const phase = p < 0 ? 0 : p;
+  if (k <= 1) return [S[mod(phase, 5)]];
+  if (k === 2) {
+    const pair = PAIRS[mod(phase, 5)].map((i) => S[i]);
+    if (mod(phase, 10) >= 5) pair.reverse();
+    return pair;
   }
-  return x;
+  if (k === 3) {
+    const triple = TRIPLES[mod(phase, 5)].map((i) => S[i]);
+    if (mod(phase, 10) >= 5) triple.reverse();
+    return triple;
+  }
+  if (k === 4) {
+    const omit = OMIT[mod(phase, 5)];
+    const rest = S.filter((_, i) => i !== omit);
+    if (mod(phase, 10) >= 5) rest.reverse();
+    return rest;
+  }
+  const all = [...S];
+  if (mod(phase, 2) === 1) all.reverse();
+  return all;
 }
 
-function workId(pose, palette) {
-  return `${pose}-${palette}`;
+/**
+ * Sweep's four-palette phase 0 omits Rouge, so a 2×2 reads
+ * Blanc, Blush / Mono, Noir. Later phases walk the same omit cycle.
+ */
+function sweepPalette(k, p) {
+  if (k !== 4) return fairPalette(k, p);
+  const cycle = [3, 2, 0, 4, 1];
+  const omit = cycle[mod(p, 5)];
+  const rest = S.filter((_, i) => i !== omit);
+  if (mod(p, 10) >= 5) rest.reverse();
+  return rest;
 }
 
-function bandOf(palette) {
-  if (palette === 'blush') return 'mid';
-  if (palette === 'blanc' || palette === 'mono') return 'light';
-  return 'dark';
-}
-
-function subsetsOf(k) {
+function transpose(ids, cols, rows) {
   const out = [];
-  const rec = (start, acc) => {
-    if (acc.length === k) {
-      out.push(acc.slice());
-      return;
-    }
-    for (let i = start; i <= VALUE.length - (k - acc.length); i += 1) {
-      acc.push(VALUE[i]);
-      rec(i + 1, acc);
-      acc.pop();
-    }
-  };
-  if (k >= 1 && k <= VALUE.length) rec(0, []);
+  for (let r = 0; r < cols; r += 1) {
+    for (let c = 0; c < rows; c += 1) out.push(ids[c * cols + r]);
+  }
   return out;
 }
 
-function withEnds(list) {
-  const both = list.filter((row) => row.includes('blanc') && row.includes('noir'));
-  return both.length ? both : list;
+function cellsOk(ladies, palettes, cols, rows) {
+  const n = ladies.length;
+  if (palettes.length !== n) return false;
+  const seen = new Set();
+  const counts = {};
+  for (let i = 0; i < n; i += 1) {
+    const wid = workId(ladies[i], palettes[i]);
+    if (seen.has(wid)) return false;
+    seen.add(wid);
+    counts[ladies[i]] = (counts[ladies[i]] || 0) + 1;
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    if (c + 1 < cols && ladies[i + 1] === ladies[i]) return false;
+    if (r + 1 < rows && ladies[i + cols] === ladies[i]) return false;
+  }
+  const vals = Object.values(counts);
+  if (!vals.length) return false;
+  const max = Math.max(...vals);
+  const min = Math.min(...vals);
+  if (max - min > 1) return false;
+  if (max > Math.ceil(n / 4)) return false;
+  if (vals.length < Math.min(n, 4)) return false;
+  return true;
 }
 
-function hardOk(ids, count) {
-  const visible = ids.slice(0, count);
-  if (visible.length !== count || visible.some((id) => !id)) return false;
-  if (new Set(visible).size !== count) return false;
-  return visible.every((id) => {
-    const [pose, palette] = id.split('-');
-    return POSES.includes(pose) && VALUE.includes(palette);
+function spreadSafe(cols, rows, p, palettes) {
+  const makers = [
+    (r, c, shift) => mod(shift + r * cols + c, 4),
+    (r, c, shift) => mod(shift + r + 2 * c, 4),
+    (r, c, shift) => mod(shift + 2 * r + c, 4),
+    (r, c, shift) => mod(shift + r + 3 * c, 4),
+    (r, c, shift) => mod(shift + 2 * r + 3 * c, 4),
+  ];
+  for (let m = 0; m < makers.length; m += 1) {
+    const make = makers[m];
+    for (let extra = 0; extra < 4; extra += 1) {
+      const shift = mod(p + extra, 4);
+      const ladies = [];
+      for (let r = 0; r < rows; r += 1) {
+        for (let c = 0; c < cols; c += 1) ladies.push(LADIES[make(r, c, shift)]);
+      }
+      if (cellsOk(ladies, palettes, cols, rows)) return ladies;
+    }
+  }
+  return backtrackLadies(palettes, cols, rows) || Array.from({ length: palettes.length }, (_, i) => LADIES[mod(p + i, 4)]);
+}
+
+function backtrackLadies(palettes, cols, rows) {
+  const n = palettes.length;
+  const cap = Math.ceil(n / 4);
+  const need = Math.min(n, 4);
+  const ladies = Array(n).fill('');
+  const counts = {};
+  let nodes = 0;
+  const rec = (i) => {
+    if (++nodes > 6000) return false;
+    if (i === n) {
+      const vals = Object.values(counts);
+      if (vals.length < need) return false;
+      return Math.max(...vals) - Math.min(...vals) <= 1;
+    }
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    for (let k = 0; k < 4; k += 1) {
+      const lady = LADIES[k];
+      if ((counts[lady] || 0) >= cap) continue;
+      if (c > 0 && ladies[i - 1] === lady) continue;
+      if (r > 0 && ladies[i - cols] === lady) continue;
+      const wid = workId(lady, palettes[i]);
+      let used = false;
+      for (let j = 0; j < i; j += 1) {
+        if (workId(ladies[j], palettes[j]) === wid) used = true;
+      }
+      if (used) continue;
+      const soFar = Object.keys(counts).length + (counts[lady] ? 0 : 1);
+      if (soFar + (n - i - 1) < need) continue;
+      ladies[i] = lady;
+      counts[lady] = (counts[lady] || 0) + 1;
+      if (rec(i + 1)) return true;
+      counts[lady] -= 1;
+      if (!counts[lady]) delete counts[lady];
+      ladies[i] = '';
+    }
+    return false;
+  };
+  return rec(0) ? ladies : null;
+}
+
+function zip(ladies, palettes) {
+  return ladies.map((lady, i) => workId(lady, palettes[i]));
+}
+
+function isSpectrumProduct(cols, rows) {
+  return (cols === 3 && rows === 3) || (cols === 4 && rows === 4) || (cols === 4 && rows === 5);
+}
+
+function productSpectrum(cols, rows, p) {
+  const ladies = Array.from({ length: cols }, (_, i) => LADIES[mod(p + i, 4)]);
+  const pals = fairPalette(rows, p);
+  const ids = [];
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) ids.push(workId(ladies[c], pals[Math.min(r, pals.length - 1)]));
+  }
+  return ids;
+}
+
+function buildSpectrum(cols, rows, p, scope) {
+  if (!scope.lady && isSpectrumProduct(cols, rows)) return productSpectrum(cols, rows, p);
+  const n = cols * rows;
+  const sub = fairPalette(Math.min(n, 5), p);
+  const palettes = [];
+  for (let i = 0; i < n; i += 1) {
+    palettes.push(sub[Math.min(sub.length - 1, Math.floor((i * sub.length) / n))]);
+  }
+  const ladies = scope.lady
+    ? Array(n).fill(scope.lady)
+    : spreadSafe(cols, rows, p, palettes);
+  return zip(ladies, palettes);
+}
+
+function checkerPalettes(cols, rows, p) {
+  const n = cols * rows;
+  const lightAt = [];
+  const darkAt = [];
+  for (let i = 0; i < n; i += 1) {
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    if ((r + c) % 2 === 0) lightAt.push(i);
+    else darkAt.push(i);
+  }
+  const lo = mod(p, 3);
+  const dOff = mod(p, 2);
+  const lightSeq = [0, 1, 2].map((i) => LIGHTS[(lo + i) % 3]);
+  const darkSeq = [0, 1].map((i) => DARKS[(dOff + i) % 2]);
+  const palettes = Array(n).fill('');
+  lightAt.forEach((idx, i) => {
+    palettes[idx] = lightSeq[i % lightSeq.length];
   });
+  darkAt.forEach((idx, i) => {
+    palettes[idx] = darkSeq[i % darkSeq.length];
+  });
+  return palettes;
 }
 
-function hasEnds(ids, count) {
-  if (count < 4) return true;
-  const visible = ids.slice(0, count);
-  return visible.some((id) => id.endsWith('-blanc')) && visible.some((id) => id.endsWith('-noir'));
+function checkerLadies(cols, rows, palettes, p) {
+  const base = CHECKER_BASE[`${cols}x${rows}`];
+  if (base) {
+    for (let extra = 0; extra < 4; extra += 1) {
+      const ladies = base.map((i) => LADIES[mod(i + p + extra, 4)]);
+      if (cellsOk(ladies, palettes, cols, rows)) return ladies;
+    }
+  }
+  return spreadSafe(cols, rows, p, palettes);
 }
 
-function touchOk(ids, cols, rows) {
-  const at = (r, c) => ids[r * cols + c];
+function checkerFull(p) {
+  const lo = mod(p, 3);
+  const dOff = mod(p, 2);
+  let rows = [
+    LIGHTS[lo % 3],
+    DARKS[dOff % 2],
+    LIGHTS[(lo + 1) % 3],
+    DARKS[(dOff + 1) % 2],
+    LIGHTS[(lo + 2) % 3],
+  ];
+  if (Math.floor(p / 6) % 2 === 1) rows = [...rows].reverse();
+  const ladies = [0, 1, 2, 3].map((i) => LADIES[mod(p + i, 4)]);
+  const ids = [];
+  for (let r = 0; r < 5; r += 1) {
+    for (let c = 0; c < 4; c += 1) ids.push(workId(ladies[c], rows[r]));
+  }
+  return ids;
+}
+
+function buildChecker(cols, rows, p, scope) {
+  if (!scope.lady && cols === 4 && rows === 5) return checkerFull(p);
+  const palettes = checkerPalettes(cols, rows, p);
+  const n = cols * rows;
+  const ladies = scope.lady
+    ? Array(n).fill(scope.lady)
+    : checkerLadies(cols, rows, palettes, p);
+  return zip(ladies, palettes);
+}
+
+function ranksOf(cols, rows, corner) {
+  const cells = [];
   for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
-      const [pose, palette] = at(r, c).split('-');
-      const band = bandOf(palette);
-      for (const [dr, dc] of [[1, 0], [0, 1]]) {
-        const rr = r + dr;
-        const cc = c + dc;
-        if (rr >= rows || cc >= cols) continue;
-        const [pose2, palette2] = at(rr, cc).split('-');
-        if (pose2 === pose && bandOf(palette2) === band) return false;
+      const cc = corner ? cols - 1 - c : c;
+      cells.push({ r, c, a: r + cc, b: cc });
+    }
+  }
+  cells.sort((x, y) => x.a - y.a || x.b - y.b);
+  const rank = Array(cols * rows);
+  cells.forEach((cell, i) => {
+    rank[cell.r * cols + cell.c] = i;
+  });
+  return rank;
+}
+
+function sweepLine(cols, rows, p, scope) {
+  const n = cols * rows;
+  const sub = [...fairPalette(Math.min(n, 5), p + 1)].reverse();
+  const palettes = [];
+  for (let i = 0; i < n; i += 1) {
+    palettes.push(sub[Math.min(sub.length - 1, Math.floor((i * sub.length) / n))]);
+  }
+  const start = mod(p + 1, 4);
+  const ladies = scope.lady
+    ? Array(n).fill(scope.lady)
+    : Array.from({ length: n }, (_, i) => LADIES[mod(start + i, 4)]);
+  return zip(ladies, palettes);
+}
+
+function sweepFull(p) {
+  const offset = mod(p, 5);
+  const reverse = Math.floor(p / 5) % 2 === 1;
+  const corner = Math.floor(p / 10) % 2 === 1;
+  const ladies = [0, 1, 2, 3].map((i) => LADIES[mod(p + i, 4)]);
+  const ids = [];
+  for (let r = 0; r < 5; r += 1) {
+    for (let c = 0; c < 4; c += 1) {
+      const cc = corner ? 3 - c : c;
+      const along = reverse ? 4 - r + cc : r + cc;
+      ids.push(workId(ladies[c], S[mod(along + offset, 5)]));
+    }
+  }
+  return ids;
+}
+
+function buildSweep(cols, rows, p, scope) {
+  if (!scope.lady && cols === 4 && rows === 5) return sweepFull(p);
+  if (rows === 1 || cols === 1) return sweepLine(cols, rows, p, scope);
+  const n = cols * rows;
+  const k = Math.min(n, 5);
+  const sub = k === 4 ? sweepPalette(4, p) : fairPalette(k, p);
+  const rank = ranksOf(cols, rows, mod(p, 2));
+  const palettes = rank.map((rv) => sub[Math.min(sub.length - 1, Math.floor((rv * sub.length) / n))]);
+  const ladies = scope.lady
+    ? Array(n).fill(scope.lady)
+    : spreadSafe(cols, rows, p, palettes);
+  return zip(ladies, palettes);
+}
+
+function buildOrder(option, cols, rows, phase, scope) {
+  const box = scope || {};
+  if (!box.lady && cols === 2 && rows === 3) {
+    return transpose(buildOrder(option, 3, 2, phase, box), 3, 2);
+  }
+  if (option === 'checkerboard') return buildChecker(cols, rows, phase, box);
+  if (option === 'sweep') return buildSweep(cols, rows, phase, box);
+  return buildSpectrum(cols, rows, phase, box);
+}
+
+function neighbourOk(ids, cols, rows, allowColumnLady) {
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const [lady, palette] = ids[r * cols + c].split('-');
+      if (c + 1 < cols) {
+        const [lady2, palette2] = ids[r * cols + c + 1].split('-');
+        if (lady2 === lady || palette2 === palette) return false;
+      }
+      if (r + 1 < rows) {
+        const [lady2, palette2] = ids[(r + 1) * cols + c].split('-');
+        if (palette2 === palette) return false;
+        if (!allowColumnLady && lady2 === lady) return false;
       }
     }
   }
   return true;
 }
 
-function spreadOk(ids, count) {
-  const counts = {};
-  for (let i = 0; i < count; i += 1) {
-    const palette = ids[i].split('-')[1];
-    counts[palette] = (counts[palette] || 0) + 1;
+function shuffleFull(rng) {
+  const ladies = shuffle(LADIES, rng);
+  const step = 1 + Math.floor(rng() * 4);
+  let columns = null;
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const offsets = shuffle([0, 1, 2, 3, 4], rng).slice(0, 4);
+    const next = offsets.map((offset) => Array.from({ length: 5 }, (_, r) => S[mod(offset + r * step, 5)]));
+    let ok = true;
+    for (let r = 0; r < 5; r += 1) {
+      const seen = new Set();
+      for (let c = 0; c < 4; c += 1) {
+        if (seen.has(next[c][r])) ok = false;
+        seen.add(next[c][r]);
+      }
+    }
+    if (ok) {
+      columns = next;
+      break;
+    }
   }
-  const used = Object.values(counts);
-  if (!used.length) return false;
-  const max = Math.max(...used);
-  const cap = Math.ceil(count / Math.min(VALUE.length, count)) + 1;
-  return max <= cap;
+  if (!columns) {
+    columns = [0, 1, 2, 3].map((offset) => Array.from({ length: 5 }, (_, r) => S[mod(offset + r * 2, 5)]));
+  }
+  const ids = [];
+  for (let r = 0; r < 5; r += 1) {
+    for (let c = 0; c < 4; c += 1) ids.push(workId(ladies[c], columns[c][r]));
+  }
+  return ids;
+}
+
+function shuffleDraw(cols, rows, rng, scope) {
+  const n = cols * rows;
+  if (scope.lady) {
+    const sub = fairPalette(Math.min(n, 5), Math.floor(rng() * 10));
+    const order = shuffle(sub, rng);
+    return order.map((palette) => workId(scope.lady, palette));
+  }
+  if (cols === 4 && rows === 5) return shuffleFull(rng);
+  const cap = Math.ceil(n / 4);
+  const needL = Math.min(n, 4);
+  const needP = Math.min(n, 5);
+  const ladies = shuffle(LADIES, rng);
+  const pals = shuffle(S, rng);
+  const ids = Array(n).fill('');
+  const used = new Set();
+  const counts = {};
+  let nodes = 0;
+  const rec = (i) => {
+    if (++nodes > 8000) return false;
+    if (i === n) {
+      const ls = new Set(ids.map((item) => item.split('-')[0]));
+      const ps = new Set(ids.map((item) => item.split('-')[1]));
+      if (ls.size < needL || ps.size < needP) return false;
+      const vals = Object.values(counts);
+      return Math.max(...vals) - Math.min(...vals) <= 1;
+    }
+    const r = Math.floor(i / cols);
+    const c = i % cols;
+    const neigh = [];
+    if (c > 0) neigh.push(ids[i - 1]);
+    if (r > 0) neigh.push(ids[i - cols]);
+    const cands = [];
+    for (let a = 0; a < ladies.length; a += 1) {
+      const lady = ladies[a];
+      if ((counts[lady] || 0) >= cap) continue;
+      for (let b = 0; b < pals.length; b += 1) {
+        const palette = pals[b];
+        const wid = workId(lady, palette);
+        if (used.has(wid)) continue;
+        let bad = false;
+        for (let k = 0; k < neigh.length; k += 1) {
+          const [lady2, palette2] = neigh[k].split('-');
+          if (lady2 === lady || palette2 === palette) bad = true;
+        }
+        if (!bad) cands.push(wid);
+      }
+    }
+    for (let a = cands.length - 1; a > 0; a -= 1) {
+      const b = Math.floor(rng() * (a + 1));
+      const hold = cands[a];
+      cands[a] = cands[b];
+      cands[b] = hold;
+    }
+    const limit = Math.min(cands.length, 6);
+    for (let k = 0; k < limit; k += 1) {
+      const wid = cands[k];
+      const lady = wid.split('-')[0];
+      ids[i] = wid;
+      used.add(wid);
+      counts[lady] = (counts[lady] || 0) + 1;
+      if (rec(i + 1)) return true;
+      counts[lady] -= 1;
+      used.delete(wid);
+      ids[i] = '';
+    }
+    return false;
+  };
+  return rec(0) ? ids.slice() : null;
 }
 
 function freshEnough(ids, previous, count) {
@@ -126,529 +470,113 @@ function freshEnough(ids, previous, count) {
   });
 }
 
-function paint(cols, rows, orient, ladies, palettes) {
-  const ids = [];
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const lady = orient === 'x' ? ladies[r] : ladies[c];
-      const palette = orient === 'x' ? palettes[c] : palettes[r];
-      ids.push(workId(lady, palette));
-    }
-  }
-  return ids;
+function diffCount(ids, hang, count) {
+  if (!hang) return count;
+  let diff = 0;
+  const n = Math.min(count, hang.length, ids.length);
+  for (let i = 0; i < n; i += 1) if (hang[i] !== ids[i]) diff += 1;
+  diff += Math.max(0, count - hang.length);
+  return diff;
 }
 
-function buildSpectrum(cols, rows, rng) {
-  const count = cols * rows;
-  if (rows === 1 || cols === 1) {
-    const k = Math.min(count, VALUE.length);
-    const pool = count >= 4 ? withEnds(subsetsOf(k)) : subsetsOf(k);
-    const shown = rng() < 0.5 ? [...pick(rng, pool)].reverse() : pick(rng, pool);
-    const ladies = shuffle(POSES, rng);
-    const used = new Set();
-    const ids = [];
-    for (let i = 0; i < count; i += 1) {
-      const palette = shown[Math.min(i, shown.length - 1)];
-      let placed = '';
-      for (let t = 0; t < ladies.length; t += 1) {
-        const lady = ladies[(i + t) % ladies.length];
-        if (i > 0 && lady === ids[i - 1].split('-')[0]) continue;
-        const id = workId(lady, palette);
-        if (used.has(id)) continue;
-        placed = id;
-        break;
-      }
-      if (!placed) return null;
-      used.add(placed);
-      ids.push(placed);
-    }
-    return { ids, system: 'spectrum' };
-  }
-  const orients = [];
-  if (cols <= VALUE.length && rows <= POSES.length) orients.push('x');
-  if (rows <= VALUE.length && cols <= POSES.length) orients.push('y');
-  if (!orients.length) return null;
-  const orient = pick(rng, orients);
-  const pLen = orient === 'x' ? cols : rows;
-  const lLen = orient === 'x' ? rows : cols;
-  const pool = cols * rows >= 4 ? withEnds(subsetsOf(pLen)) : subsetsOf(pLen);
-  let shown = pick(rng, pool);
-  if (rng() < 0.5) shown = [...shown].reverse();
-  const ladies = shuffle(POSES, rng).slice(0, lLen);
-  const ids = paint(cols, rows, orient, ladies, shown);
-  if (!hardOk(ids, count)) return null;
-  return { ids, system: 'spectrum' };
-}
-
-function mirrorAxes(cols, rows) {
-  const axes = [];
-  if (cols >= 2 && rows <= POSES.length && Math.floor(cols / 2) <= 2) axes.push('x');
-  if (rows >= 2 && cols <= POSES.length && Math.floor(rows / 2) <= 2) axes.push('y');
-  return axes;
-}
-
-function buildMirror(cols, rows, rng) {
-  const axes = mirrorAxes(cols, rows);
-  if (!axes.length) return null;
-  const axis = pick(rng, axes);
-  const edge = rng() < 0.5 ? 'dark' : 'light';
-  const other = edge === 'dark' ? 'light' : 'dark';
-  const len = axis === 'x' ? cols : rows;
-  const lines = axis === 'x' ? rows : cols;
-  const mid = len % 2 ? (len - 1) / 2 : -1;
-  const half = Math.floor(len / 2);
-  const ladies = shuffle(POSES, rng).slice(0, lines);
-  if (ladies.length < lines) return null;
-  const grid = Array.from({ length: rows }, () => Array(cols).fill(''));
-  const bands = {
-    dark: shuffle(DARK, rng),
-    light: shuffle(LIGHT, rng),
+function slotOf(raw) {
+  if (!raw) return { lists: [], phase: -1 };
+  if (Array.isArray(raw)) return { lists: raw, phase: raw.length ? 0 : -1 };
+  return {
+    lists: raw.lists || [],
+    phase: typeof raw.phase === 'number' ? raw.phase : -1,
   };
-  const lineBand = (line) => {
-    if (half >= 2) return null;
-    if (lines <= 1) return edge;
-    if (line === 0) return edge;
-    if (line === lines - 1) return lines === 2 ? other : edge;
-    return other;
-  };
-  const put = (line, index, id) => {
-    if (axis === 'x') grid[line][index] = id;
-    else grid[index][line] = id;
-  };
-  for (let line = 0; line < lines; line += 1) {
-    const lady = ladies[line];
-    for (let d = 0; d < half; d += 1) {
-      const band = lineBand(line) || (d % 2 === 0 ? edge : other);
-      const [first, second] = bands[band];
-      const flip = rng() < 0.5;
-      put(line, d, workId(lady, flip ? second : first));
-      put(line, len - 1 - d, workId(lady, flip ? first : second));
-    }
-    if (mid >= 0) put(line, mid, workId(lady, 'blush'));
-  }
-  const ids = grid.flat();
-  if (!hardOk(ids, cols * rows)) return null;
-  return { ids, system: 'mirror' };
 }
 
-function buildChecker(cols, rows, rng) {
-  const start = rng() < 0.5 ? 'light' : 'dark';
-  const phases = {
-    light: rng() < 0.5 ? ['blanc', 'mono'] : ['mono', 'blanc'],
-    dark: rng() < 0.5 ? ['rouge', 'noir'] : ['noir', 'rouge'],
+function pad(visible, scope) {
+  if (scope.lady) {
+    const rest = S.map((palette) => workId(scope.lady, palette)).filter((item) => !visible.includes(item));
+    return [...visible, ...rest];
+  }
+  const used = new Set(visible);
+  const rest = [];
+  for (let a = 0; a < LADIES.length; a += 1) {
+    for (let b = 0; b < S.length; b += 1) {
+      const item = workId(LADIES[a], S[b]);
+      if (!used.has(item)) rest.push(item);
+    }
+  }
+  return [...visible, ...rest];
+}
+
+function commit(book, key, visible, phase, scope) {
+  const byKey = { ...(book.byKey || {}) };
+  const prev = slotOf(byKey[key]);
+  byKey[key] = {
+    lists: [visible, ...(prev.lists || [])].slice(0, 3),
+    phase,
   };
-  const spine = rows >= 3 && rows % 2 === 1 ? (rows - 1) / 2 : -1;
-  const palettes = Array.from({ length: rows }, () => Array(cols).fill(''));
-  const counts = { blanc: 0, mono: 0, blush: 0, rouge: 0, noir: 0 };
-  let lightI = 0;
-  let darkI = 0;
-  const take = (band, cursor) => {
-    const pair = phases[band];
-    let palette = pair[cursor % 2];
-    if (counts[palette] >= 4) palette = pair[(cursor + 1) % 2];
-    if (counts[palette] >= 4) palette = 'blush';
-    if (counts[palette] >= 4) return '';
-    counts[palette] += 1;
-    return palette;
+  return {
+    ids: pad(visible, scope),
+    memory: { byKey },
   };
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      if (r === spine) {
-        if (counts.blush >= 4) return null;
-        counts.blush += 1;
-        palettes[r][c] = 'blush';
-        continue;
-      }
-      const band = (r + c) % 2 === 0 ? start : start === 'light' ? 'dark' : 'light';
-      const palette = band === 'light' ? take('light', lightI) : take('dark', darkI);
-      if (band === 'light') lightI += 1;
-      else darkI += 1;
-      if (!palette) return null;
-      palettes[r][c] = palette;
-    }
-  }
-  const ladyOrder = shuffle(POSES, rng);
-  const ladies = Array.from({ length: rows }, () => Array(cols).fill(''));
-  const used = new Set();
-  let nodes = 0;
-  const place = (i) => {
-    if (i === cols * rows) return true;
-    if (++nodes > 30000) return false;
-    const r = Math.floor(i / cols);
-    const c = i % cols;
-    const shift = (r * 3 + c) % ladyOrder.length;
-    for (let k = 0; k < ladyOrder.length; k += 1) {
-      const lady = ladyOrder[(shift + k) % ladyOrder.length];
-      const id = workId(lady, palettes[r][c]);
-      if (used.has(id)) continue;
-      let blocked = false;
-      for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const rr = r + dr;
-        const cc = c + dc;
-        if (rr < 0 || cc < 0 || rr >= rows || cc >= cols) continue;
-        if (ladies[rr][cc] === lady) blocked = true;
-      }
-      if (blocked) continue;
-      ladies[r][c] = lady;
-      used.add(id);
-      if (place(i + 1)) return true;
-      used.delete(id);
-      ladies[r][c] = '';
-    }
-    return false;
-  };
-  if (!place(0)) return null;
-  const ids = [];
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) ids.push(workId(ladies[r][c], palettes[r][c]));
-  }
-  return { ids, system: 'checkerboard' };
 }
 
-function buildSweep(cols, rows, rng) {
-  const orients = [];
-  if (cols <= VALUE.length && rows <= POSES.length) orients.push('row');
-  if (rows <= VALUE.length && cols <= POSES.length) orients.push('col');
-  if (!orients.length) return null;
-  const orient = pick(rng, orients);
-  const lineLen = orient === 'row' ? cols : rows;
-  const lineCount = orient === 'row' ? rows : cols;
-  const pool = cols * rows >= 4 ? withEnds(subsetsOf(lineLen)) : subsetsOf(lineLen);
-  let shown = pick(rng, pool);
-  if (rng() < 0.5) shown = [...shown].reverse();
-  const steps = [1];
-  if (gcd(2, lineLen) === 1) steps.push(2);
-  const step = pick(rng, steps);
-  const ladies = shuffle(POSES, rng).slice(0, lineCount);
-  const ids = [];
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const line = orient === 'row' ? r : c;
-      const index = orient === 'row' ? c : r;
-      const palette = shown[(index + line * step) % lineLen];
-      ids.push(workId(ladies[line], palette));
-    }
-  }
-  if (!hardOk(ids, cols * rows)) return null;
-  return { ids, system: 'sweep' };
-}
-
-function buildSitter(cols, rows, rng, recent) {
-  const small = cols < 3 || rows < 3;
-  const orients = shuffle(
-    [
-      rows <= VALUE.length && cols <= POSES.length ? 'col' : '',
-      cols <= VALUE.length && rows <= POSES.length ? 'row' : '',
-    ].filter(Boolean),
-    rng,
-  );
-  const sitters = [];
-  for (const pose of shuffle(POSES, rng)) {
-    for (const palette of shuffle(VALUE, rng)) {
-      const id = workId(pose, palette);
-      if ((recent || []).includes(id)) continue;
-      sitters.push({ pose, palette, id });
-    }
-  }
-  for (const orient of orients) {
-    for (const sitter of sitters) {
-      const built = placeSitter(cols, rows, orient, sitter, small, rng);
-      if (built) return built;
-    }
-  }
-  return null;
-}
-
-function placeSitter(cols, rows, orient, sitter, small, rng) {
-  const lineLen = orient === 'col' ? rows : cols;
-  const lineCount = orient === 'col' ? cols : rows;
-  if (lineLen > VALUE.length || lineCount > POSES.length || lineLen < 1) return null;
-  const subs = shuffle(subsetsOf(lineLen).filter((row) => row.includes(sitter.palette)), rng);
-  const ladySlots = [];
-  for (let i = 0; i < lineCount; i += 1) {
-    if (small || (i > 0 && i < lineCount - 1)) ladySlots.push(i);
-  }
-  for (const sub of subs) {
-    for (const reverse of shuffle([false, true], rng)) {
-      const shown = reverse ? [...sub].reverse() : sub;
-      const along = shown.indexOf(sitter.palette);
-      if (!small && (along <= 0 || along >= lineLen - 1)) continue;
-      for (const ladyAt of shuffle(ladySlots, rng)) {
-        const others = shuffle(POSES.filter((pose) => pose !== sitter.pose), rng);
-        if (others.length < lineCount - 1) continue;
-        const lineLadies = Array(lineCount).fill('');
-        lineLadies[ladyAt] = sitter.pose;
-        let cursor = 0;
-        for (let i = 0; i < lineCount; i += 1) {
-          if (i !== ladyAt) lineLadies[i] = others[cursor++];
-        }
-        const ids = [];
-        for (let r = 0; r < rows; r += 1) {
-          for (let c = 0; c < cols; c += 1) {
-            const lady = orient === 'col' ? lineLadies[c] : lineLadies[r];
-            const palette = orient === 'col' ? shown[r] : shown[c];
-            ids.push(workId(lady, palette));
-          }
-        }
-        const sr = orient === 'col' ? along : ladyAt;
-        const sc = orient === 'col' ? ladyAt : along;
-        if (ids[sr * cols + sc] !== sitter.id) continue;
-        if (!hardOk(ids, cols * rows)) continue;
-        return { ids, system: 'sitter', sitter: sitter.id };
-      }
-    }
-  }
-  return null;
-}
-
-function buildSystem(system, cols, rows, rng, memory) {
-  if (system === 'mirror') return buildMirror(cols, rows, rng);
-  if (system === 'checkerboard') return buildChecker(cols, rows, rng);
-  if (system === 'sweep') return buildSweep(cols, rows, rng);
-  if (system === 'sitter') return buildSitter(cols, rows, rng, memory.sitters || []);
-  return buildSpectrum(cols, rows, rng);
+function periodOf() {
+  return 20;
 }
 
 /** A stable first hang, shared by the server and the browser. */
 export function openingHang(cols, rows) {
-  const count = cols * rows;
-  if (rows === 1 || cols === 1) {
-    const shown = VALUE.slice(0, Math.min(count, VALUE.length));
-    return Array.from({ length: count }, (_, i) => workId(POSES[i % POSES.length], shown[Math.min(i, shown.length - 1)]));
-  }
-  const orient = rows <= VALUE.length && cols <= POSES.length ? 'y' : 'x';
-  const pLen = orient === 'y' ? rows : cols;
-  const lLen = orient === 'y' ? cols : rows;
-  const shown = VALUE.slice(0, pLen);
-  const ladies = POSES.slice(0, lLen);
-  const ids = paint(cols, rows, orient, ladies, shown);
-  return hardOk(ids, count) ? ids : VALUE.flatMap((palette) => POSES.map((pose) => workId(pose, palette))).slice(0, count);
-}
-
-function restOf(ids, count) {
-  const used = new Set(ids.slice(0, count));
-  const rest = [];
-  for (const pose of POSES) {
-    for (const palette of VALUE) {
-      const id = workId(pose, palette);
-      if (!used.has(id)) rest.push(id);
-    }
-  }
-  return [...ids.slice(0, count), ...rest];
+  return buildOrder('spectrum', cols, rows, 0, {}).slice(0, cols * rows);
 }
 
 /**
- * @param {'spectrum'|'mirror'|'checkerboard'|'sweep'|'sitter'|'shuffle'} option
+ * @param {'spectrum'|'checkerboard'|'sweep'|'shuffle'} option
  * @param {number} cols
  * @param {number} rows
- * @param {{ byKey?: Record<string, string[][]>, shuffle?: string[][], sitters?: string[], lastSystem?: string|null }} memory
+ * @param {{ byKey?: Record<string, { lists: string[][], phase: number } | string[][]> }} memory
+ * @param {() => number} [rng]
+ * @param {{ lady?: string }} [scope] One Lady, or the Grand room when omitted.
  */
-export function drawHang(option, cols, rows, memory, rng = Math.random) {
-  const count = cols * rows;
+export function drawHang(option, cols, rows, memory, rng = Math.random, scope) {
+  const box = scope || {};
+  const key = `${box.lady ? `${box.lady}:` : ''}${cols}x${rows}:${option}`;
   const book = memory || {};
-  const key = `${cols}x${rows}:${option}`;
-  const own = (book.byKey && book.byKey[key]) || [];
-  const blockers = option === 'shuffle' ? [...own, ...(book.shuffle || [])] : own;
-  const systems = ['spectrum', 'mirror', 'checkerboard', 'sweep', 'sitter'];
-  let last = null;
-  for (let attempt = 0; attempt < 80; attempt += 1) {
-    const relax = attempt < 60 ? 0 : attempt < 68 ? 1 : attempt < 74 ? 2 : 3;
-    let system = option;
-    if (option === 'shuffle') {
-      const pool = systems.filter((name) => name !== book.lastSystem);
-      system = pick(rng, pool.length ? pool : systems);
-    }
-    const built = buildSystem(system, cols, rows, rng, book);
-    if (!built || !hardOk(built.ids, count)) continue;
-    last = built;
-    if (relax < 3 && !hasEnds(built.ids, count)) continue;
-    if (relax < 2 && !touchOk(built.ids, cols, rows)) continue;
-    if (relax < 1 && !spreadOk(built.ids, count)) continue;
-    if (!freshEnough(built.ids, blockers, count) && attempt < 78) continue;
-    return commit(option, built, cols, rows, book);
-  }
-  if (last) return commit(option, last, cols, rows, book);
-  const ids = openingHang(cols, rows);
-  return commit(option, { ids, system: option === 'shuffle' ? 'spectrum' : option, sitter: null }, cols, rows, book);
-}
-
-function commit(option, built, cols, rows, book) {
+  const rec = slotOf(book.byKey && book.byKey[key]);
+  const lists = rec.lists || [];
   const count = cols * rows;
-  const visible = built.ids.slice(0, count);
-  const full = restOf(visible, count);
-  const byKey = { ...(book.byKey || {}) };
-  const push = (slot, hang) => {
-    byKey[slot] = [hang, ...(byKey[slot] || [])].slice(0, 3);
-  };
-  push(`${cols}x${rows}:${option}`, visible);
-  if (option === 'shuffle') push(`${cols}x${rows}:${built.system}`, visible);
-  const shuffleHist = option === 'shuffle' ? [visible, ...(book.shuffle || [])].slice(0, 3) : book.shuffle || [];
-  const sitters = built.sitter ? [built.sitter, ...(book.sitters || [])].slice(0, 3) : book.sitters || [];
-  return {
-    ids: full,
-    system: built.system,
-    sitter: built.sitter || null,
-    memory: {
-      byKey,
-      shuffle: shuffleHist,
-      sitters,
-      lastSystem: built.system,
-    },
-  };
-}
 
-export function validSpectrum(ids, cols, rows) {
-  const count = cols * rows;
-  if (!hardOk(ids, count)) return false;
-  if (rows === 1 || cols === 1) {
-    const palettes = ids.slice(0, count).map((id) => id.split('-')[1]);
-    const indexes = palettes.map((palette) => VALUE.indexOf(palette));
-    const forward = indexes.every((value, i) => i === 0 || value >= indexes[i - 1]);
-    const reverse = indexes.every((value, i) => i === 0 || value <= indexes[i - 1]);
-    if (!forward && !reverse) return false;
-    for (let i = 1; i < count; i += 1) {
-      if (ids[i].split('-')[0] === ids[i - 1].split('-')[0]) return false;
+  if (option === 'shuffle') {
+    let best = null;
+    let bestDiff = -1;
+    for (let attempt = 0; attempt < 80; attempt += 1) {
+      const built = shuffleDraw(cols, rows, rng, box);
+      if (!built || built.length < count) continue;
+      const visible = built.slice(0, count);
+      if (!box.lady && cols === 4 && rows === 5 && !neighbourOk(visible, cols, rows, true)) continue;
+      if (!box.lady && !(cols === 4 && rows === 5) && !neighbourOk(visible, cols, rows, false)) continue;
+      const diff = diffCount(visible, lists[0], count);
+      if (diff > bestDiff) {
+        best = visible;
+        bestDiff = diff;
+      }
+      if (freshEnough(visible, lists, count)) return commit(book, key, visible, rec.phase, box);
     }
-    return true;
+    const visible = best || buildOrder('spectrum', cols, rows, 0, box).slice(0, count);
+    return commit(book, key, visible, rec.phase, box);
   }
-  const rowLadies = new Set();
-  let rowOk = true;
-  let paletteRow = null;
-  for (let r = 0; r < rows; r += 1) {
-    const lady = ids[r * cols].split('-')[0];
-    const palettes = [];
-    for (let c = 0; c < cols; c += 1) {
-      const [pose, palette] = ids[r * cols + c].split('-');
-      if (pose !== lady) rowOk = false;
-      palettes.push(palette);
-    }
-    rowLadies.add(lady);
-    if (!paletteRow) paletteRow = palettes.join(',');
-    else if (paletteRow !== palettes.join(',')) rowOk = false;
-  }
-  if (rowOk && rowLadies.size === rows && ordered(paletteRow.split(','))) return true;
-  const colLadies = new Set();
-  let colOk = true;
-  let paletteCol = null;
-  for (let c = 0; c < cols; c += 1) {
-    const lady = ids[c].split('-')[0];
-    const palettes = [];
-    for (let r = 0; r < rows; r += 1) {
-      const [pose, palette] = ids[r * cols + c].split('-');
-      if (pose !== lady) colOk = false;
-      palettes.push(palette);
-    }
-    colLadies.add(lady);
-    if (!paletteCol) paletteCol = palettes.join(',');
-    else if (paletteCol !== palettes.join(',')) colOk = false;
-  }
-  return colOk && colLadies.size === cols && ordered(paletteCol.split(','));
-}
 
-function ordered(palettes) {
-  const indexes = palettes.map((palette) => VALUE.indexOf(palette));
-  const forward = indexes.every((value, i) => i === 0 || value > indexes[i - 1]);
-  const reverse = indexes.every((value, i) => i === 0 || value < indexes[i - 1]);
-  return forward || reverse;
-}
-
-export function validMirror(ids, cols, rows) {
-  if (!hardOk(ids, cols * rows)) return false;
-  return mirrorAxis(ids, cols, rows, 'x') || mirrorAxis(ids, cols, rows, 'y');
-}
-
-function mirrorAxis(ids, cols, rows, axis) {
-  const len = axis === 'x' ? cols : rows;
-  const lines = axis === 'x' ? rows : cols;
-  if (len < 2 || lines > POSES.length) return false;
-  const mid = len % 2 ? (len - 1) / 2 : -1;
-  const half = Math.floor(len / 2);
-  const at = (line, index) => (axis === 'x' ? ids[line * cols + index] : ids[index * cols + line]);
-  for (let line = 0; line < lines; line += 1) {
-    const lady = at(line, 0).split('-')[0];
-    for (let d = 0; d < half; d += 1) {
-      const [poseA, palA] = at(line, d).split('-');
-      const [poseB, palB] = at(line, len - 1 - d).split('-');
-      if (poseA !== lady || poseB !== lady || palA === palB) return false;
-      if (bandOf(palA) !== bandOf(palB) || bandOf(palA) === 'mid') return false;
+  const period = periodOf();
+  let phase = rec.phase + 1;
+  let best = null;
+  let bestDiff = -1;
+  let bestPhase = phase;
+  for (let i = 0; i < period; i += 1) {
+    const built = buildOrder(option, cols, rows, phase, box).slice(0, count);
+    const diff = diffCount(built, lists[0], count);
+    if (diff > bestDiff) {
+      best = built;
+      bestDiff = diff;
+      bestPhase = phase;
     }
-    if (mid >= 0 && at(line, mid) !== workId(lady, 'blush')) return false;
+    if (freshEnough(built, lists, count)) return commit(book, key, built, phase, box);
+    phase += 1;
   }
-  return true;
-}
-
-export function validChecker(ids, cols, rows) {
-  if (!hardOk(ids, cols * rows)) return false;
-  const spine = rows >= 3 && rows % 2 === 1 ? (rows - 1) / 2 : -1;
-  if (spine >= 0) {
-    for (let c = 0; c < cols; c += 1) {
-      if (!ids[spine * cols + c].endsWith('-blush')) return false;
-    }
-  }
-  let start = null;
-  for (let r = 0; r < rows; r += 1) {
-    if (r === spine) continue;
-    for (let c = 0; c < cols; c += 1) {
-      const band = bandOf(ids[r * cols + c].split('-')[1]);
-      if (band === 'mid') continue;
-      const expect = (r + c) % 2;
-      if (start == null) start = { expect, band };
-      else if ((expect === start.expect) !== (band === start.band)) return false;
-    }
-  }
-  return true;
-}
-
-export function validSweep(ids, cols, rows) {
-  if (!hardOk(ids, cols * rows)) return false;
-  return sweepOrient(ids, cols, rows, 'row') || sweepOrient(ids, cols, rows, 'col');
-}
-
-function sweepOrient(ids, cols, rows, orient) {
-  const lineCount = orient === 'row' ? rows : cols;
-  const lineLen = orient === 'row' ? cols : rows;
-  if (lineCount > POSES.length || lineLen > VALUE.length) return false;
-  const lines = [];
-  const ladies = new Set();
-  for (let line = 0; line < lineCount; line += 1) {
-    const palettes = [];
-    let lady = '';
-    for (let index = 0; index < lineLen; index += 1) {
-      const id = orient === 'row' ? ids[line * cols + index] : ids[index * cols + line];
-      const [pose, palette] = id.split('-');
-      if (!lady) lady = pose;
-      if (pose !== lady) return false;
-      palettes.push(palette);
-    }
-    if (ladies.has(lady)) return false;
-    ladies.add(lady);
-    lines.push(palettes);
-  }
-  if (!ordered(lines[0]) && !ordered([...lines[0]].reverse())) {
-    const sorted = [...lines[0]].sort((a, b) => VALUE.indexOf(a) - VALUE.indexOf(b));
-    const forward = lines[0].join() === sorted.join();
-    const reverse = lines[0].join() === [...sorted].reverse().join();
-    if (!forward && !reverse) return false;
-  }
-  const rotate = (row, by) => row.map((_, i) => row[(i + by) % row.length]);
-  for (const step of [1, 2]) {
-    if (step === 2 && gcd(2, lineLen) !== 1) continue;
-    let ok = true;
-    for (let line = 1; line < lines.length; line += 1) {
-      const turned = rotate(lines[0], line * step);
-      if (turned.join() !== lines[line].join()) ok = false;
-    }
-    if (ok) return true;
-  }
-  return false;
-}
-
-export function validSitter(ids, cols, rows) {
-  if (!hardOk(ids, cols * rows)) return false;
-  if (rows === 1 || cols === 1) {
-    const lady = ids[0].split('-')[0];
-    const palettes = ids.slice(0, cols * rows).map((id) => id.split('-')[1]);
-    return ids.slice(0, cols * rows).every((id) => id.startsWith(`${lady}-`)) && ordered(palettes);
-  }
-  return validSpectrum(ids, cols, rows);
+  return commit(book, key, best || buildOrder(option, cols, rows, 0, box).slice(0, count), bestPhase, box);
 }
