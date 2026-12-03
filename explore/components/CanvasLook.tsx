@@ -121,6 +121,21 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
   const fullWaitRef = useRef(false);
   const fullWRef = useRef(5120);
   const wantFullStop = useRef(false);
+  const workToken = useRef(0);
+  const fullAttempts = useRef(0);
+  const fullRetryTimer = useRef(0);
+  const fullImgRef = useRef<HTMLImageElement | null>(null);
+  const requestFullRef = useRef<() => void>(() => {});
+  const [userZoomed, setUserZoomed] = useState(false);
+  const userZoomedRef = useRef(false);
+  const [deferMid, setDeferMid] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return window.matchMedia('(max-width: 720px), (max-height: 520px)').matches;
+  });
+  const noteUserZoom = useCallback(() => {
+    userZoomedRef.current = true;
+    setUserZoomed(true);
+  }, []);
   const sliderHot = useRef(false);
   const sliderFocus = useRef(false);
   const sliderDrag = useRef(false);
@@ -186,13 +201,42 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     };
   }, [size]);
 
+  const readDpr = () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1);
+
+  const fitScaleOf = useCallback((nw: number, nh: number) => {
+    const stage = stageRef.current;
+    if (!stage || !nw || !nh) return fitScale;
+    const short = Math.min(stage.clientWidth, stage.clientHeight);
+    const target = short * 0.87;
+    return Math.min(target / (nw + LADY_FRAME_X), target / (nh + LADY_FRAME_Y), 1);
+  }, [fitScale]);
+
+  /** Ladies 100%: one master pixel per device pixel, never below Fit. */
+  const trueStop = useCallback((nw: number, nh: number) => {
+    return Math.max(1 / readDpr(), fitScaleOf(nw, nh));
+  }, [fitScaleOf]);
+
+  const centreMaster = useCallback((nw: number, nh: number, s: number): View => {
+    const stage = stageRef.current;
+    if (!stage || !nw) return viewRef.current;
+    return {
+      x: (stage.clientWidth - nw * s) / 2,
+      y: (stage.clientHeight - nh * s) / 2,
+      scale: s,
+    };
+  }, []);
+
   const clampScale = useCallback(
-    (s: number) => Math.min(ladies ? 1 : 2, Math.max(fitScale * 0.98, s)),
+    (s: number) => {
+      const cap = ladies ? Math.max(1 / readDpr(), fitScale) : 2;
+      return Math.min(cap, Math.max(fitScale * 0.98, s));
+    },
     [fitScale, ladies],
   );
 
   const zoomAt = useCallback(
     (clientX: number, clientY: number, nextScale: number) => {
+      if (ladies) wantFullStop.current = false;
       const stage = stageRef.current;
       if (!stage) return;
       const rect = stage.getBoundingClientRect();
@@ -207,13 +251,14 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
         scale: s,
       });
     },
-    [clampScale, commit],
+    [clampScale, commit, ladies],
   );
 
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (ladies && (picksOpen || wallOpen)) return;
       if (e.key === 'Escape') {
         onClose();
@@ -222,13 +267,16 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
       if (setOn) return;
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
+        if (ladies) wantFullStop.current = false;
         commit(fitView());
         return;
       }
       if (e.key === '1') {
         e.preventDefault();
-        if (ladies) fullStopRef.current();
-        else commit(actualView());
+        if (ladies) {
+          noteUserZoom();
+          fullStopRef.current();
+        } else commit(actualView());
         return;
       }
       const sliderTarget = e.target instanceof HTMLElement && e.target.dataset.zoom === 'ladies';
@@ -245,6 +293,9 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
         return;
       }
       const step = 80;
+      const pan = e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown';
+      if (!pan) return;
+      if (ladies) wantFullStop.current = false;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         commit({ ...viewRef.current, x: viewRef.current.x + step });
@@ -264,7 +315,25 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
       document.body.style.overflow = prev;
       document.removeEventListener('keydown', onKey);
     };
-  }, [onClose, onPrev, onNext, commit, fitView, actualView, fitScale, setOn, ladies, picksOpen, wallOpen]);
+  }, [onClose, onPrev, onNext, commit, fitView, actualView, fitScale, setOn, ladies, picksOpen, wallOpen, noteUserZoom]);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 720px), (max-height: 520px)');
+    const apply = () => setDeferMid(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+
+  useEffect(() => () => {
+    workToken.current += 1;
+    window.clearTimeout(fullRetryTimer.current);
+    if (fullImgRef.current) {
+      fullImgRef.current.onload = null;
+      fullImgRef.current.onerror = null;
+      fullImgRef.current = null;
+    }
+  }, []);
 
   useEffect(() => {
     setLoaded(false);
@@ -277,6 +346,16 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     setShown(stagesFor(src)?.fit || src);
     fullWRef.current = 5120;
     wantFullStop.current = false;
+    userZoomedRef.current = false;
+    workToken.current += 1;
+    fullAttempts.current = 0;
+    window.clearTimeout(fullRetryTimer.current);
+    if (fullImgRef.current) {
+      fullImgRef.current.onload = null;
+      fullImgRef.current.onerror = null;
+      fullImgRef.current = null;
+    }
+    setUserZoomed(false);
     if (grew.current) {
       skipGrow.current = true;
       setOpening(false);
@@ -305,12 +384,7 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     setNat({ w: current.w, h: current.h });
     if (ladies && wantFullStop.current && landingFull) {
       wantFullStop.current = false;
-      const stage = stageRef.current;
-      commit(stage ? {
-        x: (stage.clientWidth - current.w) / 2,
-        y: (stage.clientHeight - current.h) / 2,
-        scale: 1,
-      } : { x: viewRef.current.x, y: viewRef.current.y, scale: 1 });
+      commit(centreMaster(current.w, current.h, trueStop(current.w, current.h)));
     } else {
       commit({ x: viewRef.current.x, y: viewRef.current.y, scale: current.scale });
     }
@@ -319,11 +393,12 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     setCover(null);
     setCoverOn(false);
     setFullWait(false);
-  }, [commit, ladies, stages]);
+  }, [commit, ladies, stages, centreMaster, trueStop]);
 
   useEffect(() => {
     if (!loaded || !stages || midAsked.current || fullAsked.current) return;
     if (ladies && opening) return;
+    if (ladies && deferMid && !userZoomedRef.current) return;
     const mid = stages.mid;
     midAsked.current = true;
     let dead = false;
@@ -336,22 +411,44 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     return () => {
       dead = true;
     };
-  }, [loaded, stages, beginCover, ladies, opening]);
+  }, [loaded, stages, beginCover, ladies, opening, deferMid, userZoomed]);
 
   const requestFull = useCallback(() => {
-    if (!stages || fullAsked.current || shown === stages.full) return;
+    if (!stages || shown === stages.full) return;
+    if (fullAttempts.current >= 2) return;
+    if (fullAsked.current) return;
+    fullAttempts.current += 1;
+    const attempt = fullAttempts.current;
+    const token = workToken.current;
     const full = stages.full;
     fullAsked.current = true;
     setFullWait(true);
     const img = new Image();
+    fullImgRef.current = img;
     img.onload = () => {
+      if (token !== workToken.current) return;
       if (!img.naturalWidth) {
         setFullWait(false);
         return;
       }
       beginCover(full, img.naturalWidth, img.naturalHeight);
     };
-    img.onerror = () => setFullWait(false);
+    img.onerror = () => {
+      if (token !== workToken.current) return;
+      if (attempt < 2) {
+        fullAsked.current = true;
+        setFullWait(true);
+        window.clearTimeout(fullRetryTimer.current);
+        fullRetryTimer.current = window.setTimeout(() => {
+          if (token !== workToken.current) return;
+          fullAsked.current = false;
+          requestFullRef.current();
+        }, 1500);
+        return;
+      }
+      setFullWait(false);
+      fullAsked.current = true;
+    };
     img.src = full;
   }, [stages, shown, beginCover]);
 
@@ -525,6 +622,7 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     ro.observe(stage);
     const onWheelNative = (e: WheelEvent) => {
       e.preventDefault();
+      if (ladies) noteUserZoom();
       const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
       zoomAt(e.clientX, e.clientY, viewRef.current.scale * factor);
     };
@@ -533,7 +631,45 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
       ro.disconnect();
       stage.removeEventListener('wheel', onWheelNative);
     };
-  }, [fitView, commit, zoomAt]);
+  }, [fitView, commit, zoomAt, ladies, noteUserZoom]);
+
+  useEffect(() => {
+    if (!ladies) return;
+    let mql: MediaQueryList | null = null;
+    const reclamp = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const limit = Math.max(1 / dpr, fitScale);
+      const cur = viewRef.current;
+      if (!(cur.scale > limit) || cur.scale <= 0) return;
+      const stage = stageRef.current;
+      if (!stage) return;
+      const s = limit;
+      const k = s / cur.scale;
+      const px = stage.clientWidth / 2;
+      const py = stage.clientHeight / 2;
+      commit({
+        x: px - (px - cur.x) * k,
+        y: py - (py - cur.y) * k,
+        scale: s,
+      });
+    };
+    const onRes = () => {
+      watch();
+      reclamp();
+    };
+    const watch = () => {
+      mql?.removeEventListener('change', onRes);
+      const dpr = window.devicePixelRatio || 1;
+      mql = window.matchMedia(`(resolution: ${dpr}dppx)`);
+      mql.addEventListener('change', onRes);
+    };
+    watch();
+    window.addEventListener('resize', reclamp);
+    return () => {
+      mql?.removeEventListener('change', onRes);
+      window.removeEventListener('resize', reclamp);
+    };
+  }, [ladies, fitScale, commit]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -564,6 +700,10 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     if (!ptsRef.current.has(e.pointerId)) return;
     ptsRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (ptsRef.current.size >= 2 && pinchRef.current) {
+      if (ladies) {
+        wantFullStop.current = false;
+        noteUserZoom();
+      }
       const [a, b] = [...ptsRef.current.values()];
       const d = dist(a, b);
       const m = mid(a, b);
@@ -591,10 +731,14 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
       const dy = e.clientY - swipe.y;
       if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) return;
     }
+    const nx = drag.vx + (e.clientX - drag.x);
+    const ny = drag.vy + (e.clientY - drag.y);
+    if (nx === viewRef.current.x && ny === viewRef.current.y) return;
+    if (ladies) wantFullStop.current = false;
     commit({
       ...viewRef.current,
-      x: drag.vx + (e.clientX - drag.x),
-      y: drag.vy + (e.clientY - drag.y),
+      x: nx,
+      y: ny,
     });
   };
 
@@ -617,26 +761,34 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
   };
 
   const onDoubleClick = (e: React.MouseEvent) => {
+    if (ladies) noteUserZoom();
     const nearFit = Math.abs(viewRef.current.scale - fitScale) < 0.04;
     if (nearFit) {
       if (ladies) fullStopRef.current();
       else zoomAt(e.clientX, e.clientY, 1);
-    } else commit(fitView());
+    } else {
+      if (ladies) wantFullStop.current = false;
+      commit(fitView());
+    }
   };
 
   const atActual = Math.abs(view.scale - 1) < 0.03;
   const loadedW = nat.w || 1;
   const fullW = fullWRef.current || 5120;
+  const dpr = readDpr();
   const zoomNorm = (view.scale * loadedW) / fullW;
   const zoomMin = Math.max(1e-4, (fitScale * loadedW) / fullW);
   const fullLanded = Boolean(stages && shown === stages.full);
-  const zoomCap = fullLanded ? 1 : Math.min(1, loadedW / fullW);
+  const zoomCap = Math.max(zoomMin, (fullLanded ? 1 : loadedW / fullW) / dpr);
   const zoomNow = Math.min(zoomCap, Math.max(zoomMin, zoomNorm));
-  const zoomSpan = Math.log(Math.max(zoomCap, zoomMin * 1.0001)) - Math.log(zoomMin);
+  const zoomSpan = Math.log(Math.max(1 / dpr, zoomMin * 1.0001)) - Math.log(zoomMin);
   const zoomT = zoomSpan > 0 ? (Math.log(zoomNow) - Math.log(zoomMin)) / zoomSpan : 0;
   const sliderValue = Math.round(Math.min(1, Math.max(0, zoomT)) * 1000);
-  const atFullPixels = zoomNorm >= 0.98;
+  const atFullPixels = zoomNorm * dpr >= 0.98;
+  const zoomPct = (z: number) => Math.round(100 * z * dpr);
   const applyZoomNorm = (value: number) => {
+    wantFullStop.current = false;
+    noteUserZoom();
     const next = Math.min(zoomCap, Math.max(zoomMin, value));
     const stage = stageRef.current;
     if (!stage || !loadedW) return;
@@ -649,34 +801,36 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     applyZoomNorm(next);
   };
   const goFullStop = () => {
+    noteUserZoom();
     requestFull();
     const stage = stageRef.current;
     const fullUrl = stages?.full;
-    if (fullUrl && shown === fullUrl && stage) {
+    const { nw, nh } = size();
+    if (fullUrl && shown === fullUrl && stage && nw && nh) {
       wantFullStop.current = false;
-      const { nw, nh } = size();
-      commit({
-        x: (stage.clientWidth - nw) / 2,
-        y: (stage.clientHeight - nh) / 2,
-        scale: 1,
-      });
+      commit(centreMaster(nw, nh, trueStop(nw, nh)));
       return;
     }
     wantFullStop.current = true;
-    commit(actualView());
+    if (stage && nw && nh) commit(centreMaster(nw, nh, trueStop(nw, nh)));
   };
   fullStopRef.current = goFullStop;
+  requestFullRef.current = requestFull;
   const onSliderKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (!ZOOM_SLIDER_KEYS.has(e.key)) return;
     e.preventDefault();
     if (e.key === 'Home') {
+      wantFullStop.current = false;
       commit(fitView());
       return;
     }
     if (e.key === 'End') {
+      noteUserZoom();
       goFullStop();
       return;
     }
+    noteUserZoom();
     const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === '+' || e.key === '='
       ? 1
       : e.key === 'PageUp'
@@ -690,6 +844,7 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
     sliderHot.current = true;
     window.clearTimeout(quietTimer.current);
     setQuiet(false);
+    noteUserZoom();
     requestFull();
   };
   const releaseSlider = () => {
@@ -698,8 +853,11 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
   };
   const zoomedOut = view.scale <= fitScale * 1.06;
   const frameOn = !(fitScale > 0 && view.scale > fitScale * 1.02);
-  const pct = Math.round(view.scale * 100);
-  const showPinch = ladies && pinchOn && !pinchDone;
+  const pct = ladies ? zoomPct(zoomNorm) : Math.round(view.scale * 100);
+  const fineDesktop = typeof window !== 'undefined'
+    && window.matchMedia('(min-width: 721px) and (min-height: 521px)').matches
+    && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  const showPinch = ladies && pinchOn && !pinchDone && !fineDesktop;
   const hintText = fullWait
     ? 'Loading full resolution…'
     : showPinch
@@ -740,7 +898,14 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
           ) : null}
           {!ladies || viewsOpen ? (
             <>
-              <button type="button" className="ex-look-zoom" onClick={() => commit(fitView())}>
+              <button
+                type="button"
+                className="ex-look-zoom"
+                onClick={() => {
+                  if (ladies) wantFullStop.current = false;
+                  commit(fitView());
+                }}
+              >
                 Fit
               </button>
               {ladies ? (
@@ -754,10 +919,10 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
                   step={1}
                   value={sliderValue}
                   aria-label="Zoom"
-                  aria-valuemin={Math.round(zoomMin * 100)}
+                  aria-valuemin={zoomPct(zoomMin)}
                   aria-valuemax={100}
-                  aria-valuenow={Math.round(zoomNow * 100)}
-                  aria-valuetext={`${Math.round(zoomNow * 100)}%`}
+                  aria-valuenow={zoomPct(zoomNow)}
+                  aria-valuetext={`${zoomPct(zoomNow)}%`}
                   onChange={(e) => applyZoomNorm(Math.exp(Math.log(zoomMin) + (Number(e.target.value) / 1000) * zoomSpan))}
                   onKeyDown={onSliderKey}
                   onFocus={() => {
@@ -793,7 +958,13 @@ export function CanvasLook({ src, alt, title, onClose, onPrev, onNext, nav, hint
                 100%
               </button>
               {stages && shown !== stages.full ? (
-                <button type="button" onClick={requestFull}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (ladies) noteUserZoom();
+                    requestFull();
+                  }}
+                >
                   Full
                 </button>
               ) : null}
