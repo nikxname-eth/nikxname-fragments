@@ -333,6 +333,16 @@ button.ladies-frame{
 }
 
 .ladies-stage.is-grand .ladies-fit{align-items:center;overflow:hidden}
+.ladies-stage.is-grand .ladies-fit.is-scroll{
+  align-items:stretch;justify-content:flex-start;flex-direction:column;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+  scrollbar-width:none;
+}
+.ladies-stage.is-grand .ladies-fit.is-scroll::-webkit-scrollbar{display:none;width:0;height:0}
+.ladies-stage.is-grand .ladies-fit.is-scroll .ladies-pose-grid{
+  flex:0 0 auto;width:max-content;max-width:100%;max-height:none;
+  margin-block:auto;margin-inline:auto;align-content:start;
+}
 .ladies-foot{
   position:relative;z-index:6;left:auto;right:auto;bottom:auto;
   display:flex;flex-direction:column;align-items:center;

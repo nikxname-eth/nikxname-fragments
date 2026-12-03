@@ -182,7 +182,9 @@ function isSpectrumProduct(cols, rows) {
 }
 
 function productSpectrum(cols, rows, p) {
-  const ladies = Array.from({ length: cols }, (_, i) => LADIES[mod(p + i, 4)]);
+  const ladies = cols === 4 && rows === 5
+    ? [...LADIES]
+    : Array.from({ length: cols }, (_, i) => LADIES[mod(p + i, 4)]);
   const pals = fairPalette(rows, p);
   const ids = [];
   for (let r = 0; r < rows; r += 1) {
@@ -251,7 +253,7 @@ function checkerFull(p) {
     LIGHTS[(lo + 2) % 3],
   ];
   if (Math.floor(p / 6) % 2 === 1) rows = [...rows].reverse();
-  const ladies = [0, 1, 2, 3].map((i) => LADIES[mod(p + i, 4)]);
+  const ladies = [...LADIES];
   const ids = [];
   for (let r = 0; r < 5; r += 1) {
     for (let c = 0; c < 4; c += 1) ids.push(workId(ladies[c], rows[r]));
@@ -303,7 +305,7 @@ function sweepFull(p) {
   const offset = mod(p, 5);
   const reverse = Math.floor(p / 5) % 2 === 1;
   const corner = Math.floor(p / 10) % 2 === 1;
-  const ladies = [0, 1, 2, 3].map((i) => LADIES[mod(p + i, 4)]);
+  const ladies = [...LADIES];
   const ids = [];
   for (let r = 0; r < 5; r += 1) {
     for (let c = 0; c < 4; c += 1) {
@@ -358,7 +360,7 @@ function neighbourOk(ids, cols, rows, allowColumnLady) {
 }
 
 function shuffleFull(rng) {
-  const ladies = shuffle(LADIES, rng);
+  const ladies = [...LADIES];
   const step = 1 + Math.floor(rng() * 4);
   let columns = null;
   for (let attempt = 0; attempt < 24; attempt += 1) {

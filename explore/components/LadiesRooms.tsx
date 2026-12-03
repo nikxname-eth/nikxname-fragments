@@ -1518,6 +1518,13 @@ export function LadiesRooms() {
       gap = nextGap;
     }
   }
+  let grandScroll = false;
+  if (grand && box.w > 8 && box.h > 8 && tile < 44) {
+    tile = 44;
+    gap = 6;
+    const laidH = fitRows * tile + Math.max(0, fitRows - 1) * gap;
+    grandScroll = laidH > box.h + 0.5;
+  }
 
   useEffect(() => {
     if (!salon || scene.kind !== 'room' || box.w < 40 || box.h < 40) return;
@@ -2257,7 +2264,7 @@ export function LadiesRooms() {
           ) : (
             <div className="ladies-floor" style={{ backgroundImage: `linear-gradient(${shift(hex || '#111', -10)}, ${shift(hex || '#111', -28)})` }} />
           )}
-          <div className="ladies-fit" ref={livePane ? slotRef : undefined}>
+          <div className={`ladies-fit${isSalon && grandScroll ? ' is-scroll' : ''}`} ref={livePane ? slotRef : undefined}>
             {isSalon ? (
               <div
                 className={`ladies-pose-grid ladies-reel is-frame-${tone} is-mat-${mat}${reelClass}`}
