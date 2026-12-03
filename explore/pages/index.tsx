@@ -5,6 +5,9 @@ import {
   ARTIST,
   SERIES,
   X_PROFILE,
+  BLOSSOM_CANVAS,
+  BLOSSOM_STILL_SIZES,
+  BLOSSOM_STILL_SRCSET,
   getAllWorks,
   getBlossomCanvasWork,
   getWorksBySeries,
@@ -419,6 +422,16 @@ export default function ExploreHome() {
   return (
     <>
       <Head>
+        <link
+          rel="preload"
+          as="image"
+          href={BLOSSOM_CANVAS.stillSrc1280}
+          {...{
+            imagesrcset: BLOSSOM_STILL_SRCSET,
+            imagesizes: BLOSSOM_STILL_SIZES,
+          }}
+          fetchPriority="high"
+        />
         <title>Nikxname · Digital paintings</title>
         <meta
           name="description"

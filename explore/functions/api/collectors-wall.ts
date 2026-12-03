@@ -11,7 +11,40 @@ const STUDIO = '0x81c306bcdc036f334ef4fb8f85a8e6be730a0763';
 const CACHE_KEY = 'collectors:wall:v6';
 const CACHE_TTL = 60 * 60;
 
-type Env = { GARDEN_EGG?: Kv };
+type Env = { GARDEN_EGG?: Kv; RASTER_API_KEY?: string };
+
+type SourceDiag = {
+  configured: boolean;
+  attempted: boolean;
+  httpStatus: number | null;
+  rawCount: number;
+  mappedCount: number;
+  errorName: string | null;
+  snapshotPresent: boolean;
+  snapshotAgeSeconds: number | null;
+};
+
+function emptyDiag(configured = false): SourceDiag {
+  return {
+    configured,
+    attempted: false,
+    httpStatus: null,
+    rawCount: 0,
+    mappedCount: 0,
+    errorName: null,
+    snapshotPresent: false,
+    snapshotAgeSeconds: null,
+  };
+}
+
+function noteStatus(bag: SourceDiag, status: number) {
+  if (
+    bag.httpStatus == null ||
+    (bag.httpStatus >= 200 && bag.httpStatus < 300 && (status < 200 || status >= 300))
+  ) {
+    bag.httpStatus = status;
+  }
+}
 
 type OwnerNode = {
   address?: {
@@ -41,15 +74,30 @@ const HEADERS = {
   'Access-Control-Allow-Origin': '*',
 };
 
-async function raster<T>(query: string, variables: Record<string, unknown>): Promise<T | null> {
+async function raster<T>(
+  query: string,
+  variables: Record<string, unknown>,
+  apiKey?: string,
+  bag?: SourceDiag,
+): Promise<T | null> {
+  if (bag) bag.attempted = true;
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (apiKey) headers.Authorization = `Api-Key ${apiKey}`;
   const res = await fetch(RASTER, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers,
     body: JSON.stringify({ query, variables }),
   });
-  if (!res.ok) return null;
+  if (bag) noteStatus(bag, res.status);
+  if (!res.ok) {
+    if (bag && !bag.errorName) bag.errorName = 'HttpError';
+    return null;
+  }
   const body = (await res.json()) as { data?: T; errors?: unknown };
-  if (body.errors || !body.data) return null;
+  if (body.errors || !body.data) {
+    if (bag && body.errors && !bag.errorName) bag.errorName = 'GraphQLError';
+    return null;
+  }
   return body.data;
 }
 
@@ -63,7 +111,7 @@ function preview(hash?: string | null): string {
   return `https://bits.raster.art/${hash.slice(0, 4)}/${hash}/700.avif`;
 }
 
-async function artworks(): Promise<Artwork[]> {
+async function artworks(apiKey?: string, bag?: SourceDiag): Promise<Artwork[]> {
   const data: {
     artistBySlug?: { artworks?: { nodes?: { slug?: string; title?: string }[] } };
   } | null = await raster(
@@ -75,13 +123,15 @@ async function artworks(): Promise<Artwork[]> {
       }
     }`,
     {},
+    apiKey,
+    bag,
   );
   return (data?.artistBySlug?.artworks?.nodes || [])
     .filter((node) => node.slug)
     .map((node) => ({ slug: node.slug as string, title: node.title || (node.slug as string) }));
 }
 
-async function hold(work: Artwork, held: Map<string, Held>) {
+async function hold(work: Artwork, held: Map<string, Held>, apiKey?: string, bag?: SourceDiag) {
   let after: string | null = null;
   for (let page = 0; page < 24; page++) {
     const data: {
@@ -104,11 +154,14 @@ async function hold(work: Artwork, held: Map<string, Held>) {
         }
       }`,
       { slug: work.slug, after },
+      apiKey,
+      bag,
     );
     const conn: {
       pageInfo?: { hasNextPage?: boolean; endCursor?: string | null };
       nodes?: TokenNode[];
     } | undefined = data?.artworkBySlug?.tokens;
+    if (bag) bag.rawCount += conn?.nodes?.length || 0;
     for (const token of conn?.nodes || []) {
       const image = preview(token.media?.previewHash);
       const title = token.name?.trim() || work.title;
@@ -176,8 +229,8 @@ function chosenName(address: string, raster: string, garden: Map<string, string>
   return raster;
 }
 
-async function build(kv: Kv | undefined) {
-  const list = await artworks();
+async function build(kv: Kv | undefined, apiKey?: string, bag?: SourceDiag) {
+  const list = await artworks(apiKey, bag);
   const held = new Map<string, Held>();
   let cursor = 0;
   await Promise.all(
@@ -185,10 +238,11 @@ async function build(kv: Kv | undefined) {
       while (cursor < list.length) {
         const work = list[cursor];
         cursor += 1;
-        await hold(work, held);
+        await hold(work, held, apiKey, bag);
       }
     }),
   );
+  if (bag) bag.mappedCount = held.size;
   const { garden, book } = await keptNames(kv, [...held.keys()]);
   return [...held.entries()]
     .map(([address, row]) => {
@@ -214,25 +268,57 @@ async function build(kv: Kv | undefined) {
     .sort((a, b) => b.works.length - a.works.length || b.count - a.count || a.name.localeCompare(b.name));
 }
 
-function json(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: HEADERS });
+function json(data: unknown, status = 200, cacheControl?: string) {
+  const headers = cacheControl ? { ...HEADERS, 'Cache-Control': cacheControl } : HEADERS;
+  return new Response(JSON.stringify(data), { status, headers });
 }
 
-export const onRequestGet = async (context: { env: Env }) => {
+export const onRequestGet = async (context: { env: Env; request?: Request }) => {
+  const diagOn = context.request
+    ? new URL(context.request.url).searchParams.get('diag') === '1'
+    : false;
   const kv = context.env.GARDEN_EGG;
+  const apiKey = context.env.RASTER_API_KEY;
+  if (!diagOn) {
+    if (kv) {
+      try {
+        const hit = await kv.get(CACHE_KEY);
+        if (hit) return json(JSON.parse(hit));
+      } catch {
+        /* build again */
+      }
+    }
+
+    const collectors = await build(kv, apiKey);
+    const payload = { ok: true, collectors };
+    if (kv && collectors.length) {
+      await kv.put(CACHE_KEY, JSON.stringify(payload), { expirationTtl: CACHE_TTL });
+    }
+    return json(payload);
+  }
+
+  const rasterDiag = emptyDiag(Boolean(apiKey));
+  const cacheDiag = emptyDiag(Boolean(kv));
+  cacheDiag.attempted = Boolean(kv);
   if (kv) {
     try {
       const hit = await kv.get(CACHE_KEY);
-      if (hit) return json(JSON.parse(hit));
-    } catch {
-      /* build again */
+      cacheDiag.snapshotPresent = Boolean(hit);
+      if (hit) {
+        const parsed = JSON.parse(hit) as { collectors?: unknown[] };
+        const n = Array.isArray(parsed.collectors) ? parsed.collectors.length : 0;
+        cacheDiag.rawCount = n;
+        cacheDiag.mappedCount = n;
+      }
+    } catch (err) {
+      cacheDiag.errorName = err instanceof Error ? err.name : 'Error';
     }
   }
 
-  const collectors = await build(kv);
+  const collectors = await build(kv, apiKey, rasterDiag);
   const payload = { ok: true, collectors };
   if (kv && collectors.length) {
     await kv.put(CACHE_KEY, JSON.stringify(payload), { expirationTtl: CACHE_TTL });
   }
-  return json(payload);
+  return json({ ...payload, diag: { raster: rasterDiag, cache: cacheDiag } }, 200, 'no-store');
 };

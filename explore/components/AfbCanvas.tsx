@@ -3,7 +3,12 @@
  * Still / Animated toggle; click the canvas to open Theatre (larger view).
  */
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { BLOSSOM_ANIMATE_SOURCES, BLOSSOM_CANVAS } from '../config/catalog';
+import {
+  BLOSSOM_ANIMATE_SOURCES,
+  BLOSSOM_CANVAS,
+  BLOSSOM_STILL_SIZES,
+  BLOSSOM_STILL_SRCSET,
+} from '../config/catalog';
 import { site } from '../lib/content';
 
 type Mode = 'still' | 'animated';
@@ -30,12 +35,6 @@ export function AfbCanvas({ onOpen }: Props) {
   const [mode, setMode] = useState<Mode>('still');
   const [ratio, setRatio] = useState(3);
 
-  useEffect(() => {
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = BLOSSOM_CANVAS.still;
-  }, []);
-
   return (
     <div className="sn-wall sn-band">
     <i className="sn-lamp" aria-hidden="true" />
@@ -45,7 +44,7 @@ export function AfbCanvas({ onOpen }: Props) {
           type="button"
           className="ex-afb-frame"
           data-mode={mode}
-          style={{ ['--afb-ar' as string]: String(ratio) } as CSSProperties}
+          style={{ ['--afb-ar' as string]: mode === 'still' ? '3' : String(ratio) } as CSSProperties}
           onClick={() => onOpen(mode)}
           aria-label={`Open Blossom Fragments ${mode} in Theatre`}
         >
@@ -53,16 +52,12 @@ export function AfbCanvas({ onOpen }: Props) {
             {mode === 'still' ? (
               <img
                 className="ex-afb-media"
-                src={BLOSSOM_CANVAS.still}
+                src={BLOSSOM_CANVAS.stillSrc1280}
+                srcSet={BLOSSOM_STILL_SRCSET}
+                sizes={BLOSSOM_STILL_SIZES}
                 alt="Blossom Fragments, the full canvas of A Familiar Burn, by Nikxname"
                 decoding="async"
                 fetchPriority="high"
-                onLoad={(event) => {
-                  const img = event.currentTarget;
-                  if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                    setRatio(img.naturalWidth / img.naturalHeight);
-                  }
-                }}
               />
             ) : (
               <AfbAnimateVideo onRatio={setRatio} />

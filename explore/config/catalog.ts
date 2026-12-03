@@ -226,10 +226,17 @@ function fragmentStill(piece: number): string {
  */
 export const BLOSSOM_CANVAS = {
   still: 'https://assets.nikxart.xyz/BlossomFragments-Still.jpg',
+  stillSrc1280: '/hang/blossom-canvas-still-1280.jpg?v=a611d161',
+  stillSrc2560: '/hang/blossom-canvas-still.jpg?v=a611d161',
   animate: 'https://assets.nikxart.xyz/BlossomFragments-Animate-11K.mp4',
   animate4k: 'https://assets.nikxart.xyz/BlossomFragments-Animate-4k.mp4',
   cover: 'https://assets.nikxart.xyz/BlossomFragments-Cover.gif',
 } as const;
+
+/** Rendered width of .ex-afb-frame: grid wrap 1180px minus its side padding. */
+export const BLOSSOM_STILL_SIZES = 'calc(min(100vw, 1180px) - 2 * clamp(16px, 4vw, 48px))';
+
+export const BLOSSOM_STILL_SRCSET = `${BLOSSOM_CANVAS.stillSrc1280} 1280w, ${BLOSSOM_CANVAS.stillSrc2560} 2560w`;
 
 export const BLOSSOM_ANIMATE_SOURCES = [
   BLOSSOM_CANVAS.animate,

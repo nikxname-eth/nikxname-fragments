@@ -39,6 +39,46 @@ const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Cache-Control': 'public, max-age=30',
 };
+
+type SourceDiag = {
+  configured: boolean;
+  attempted: boolean;
+  httpStatus: number | null;
+  rawCount: number;
+  mappedCount: number;
+  errorName: string | null;
+  snapshotPresent: boolean;
+  snapshotAgeSeconds: number | null;
+};
+
+function emptyDiag(configured = false): SourceDiag {
+  return {
+    configured,
+    attempted: false,
+    httpStatus: null,
+    rawCount: 0,
+    mappedCount: 0,
+    errorName: null,
+    snapshotPresent: false,
+    snapshotAgeSeconds: null,
+  };
+}
+
+function noteStatus(diag: SourceDiag | undefined, status: number) {
+  if (!diag) return;
+  if (
+    diag.httpStatus == null ||
+    (diag.httpStatus >= 200 && diag.httpStatus < 300 && (status < 200 || status >= 300))
+  ) {
+    diag.httpStatus = status;
+  }
+}
+
+function ageSeconds(iso: string): number | null {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return null;
+  return Math.max(0, Math.round((Date.now() - t) / 1000));
+}
 const CACHE_KEY = KEYS.marche;
 const CACHE_TTL = 60;
 
@@ -63,10 +103,14 @@ const RASTER_SLUGS = [
   'reflection-of-self-by-nikxname',
 ];
 
-function json(data: unknown, status = 200) {
+function json(data: unknown, status = 200, cacheControl?: string) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json', ...CORS },
+    headers: {
+      'Content-Type': 'application/json',
+      ...CORS,
+      ...(cacheControl ? { 'Cache-Control': cacheControl } : {}),
+    },
   });
 }
 
@@ -101,9 +145,11 @@ function upsert(map: Map<string, MarcheListing>, row: MarcheListing) {
 }
 
 export const onRequestGet = async (context: { env: Env; request: Request }) => {
-  const fresh = new URL(context.request.url).searchParams.get('fresh') === '1';
+  const url = new URL(context.request.url);
+  const fresh = url.searchParams.get('fresh') === '1';
+  const diagOn = url.searchParams.get('diag') === '1';
   const kv = context.env.GARDEN_EGG;
-  if (kv && !fresh) {
+  if (kv && !fresh && !diagOn) {
     try {
       const hit = await kv.get(CACHE_KEY);
       if (hit) return json(JSON.parse(hit));
@@ -115,14 +161,17 @@ export const onRequestGet = async (context: { env: Env; request: Request }) => {
   const osKey = context.env.OPENSEA_API_KEY;
   const rasterKey = context.env.RASTER_API_KEY;
   const map = new Map<string, MarcheListing>();
+  const openseaDiag = diagOn ? emptyDiag(Boolean(osKey)) : undefined;
+  const rasterDiag = diagOn ? emptyDiag(Boolean(rasterKey)) : undefined;
+  const exploreDiag = diagOn ? emptyDiag(Boolean(kv)) : undefined;
 
   await Promise.all([
-    osKey ? fromOpenSeaMaker(osKey, map) : Promise.resolve(),
-    osKey ? fromOpenSeaCollections(osKey, map) : Promise.resolve(),
-    osKey ? fromOpenSeaContracts(osKey, map) : Promise.resolve(),
-    rasterKey ? fromRaster(rasterKey, map) : Promise.resolve(),
+    osKey ? fromOpenSeaMaker(osKey, map, openseaDiag) : Promise.resolve(),
+    osKey ? fromOpenSeaCollections(osKey, map, openseaDiag) : Promise.resolve(),
+    osKey ? fromOpenSeaContracts(osKey, map, openseaDiag) : Promise.resolve(),
+    rasterKey ? fromRaster(rasterKey, map, rasterDiag) : Promise.resolve(),
   ]);
-  await fromSite(kv, map);
+  await fromSite(kv, map, exploreDiag);
 
   const listings = [...map.values()].sort((a, b) => a.seriesLabel.localeCompare(b.seriesLabel));
   const payload = {
@@ -143,12 +192,30 @@ export const onRequestGet = async (context: { env: Env; request: Request }) => {
       /* ignore */
     }
   }
+  if (diagOn && openseaDiag && rasterDiag && exploreDiag) {
+    return json(
+      { ...payload, diag: { opensea: openseaDiag, raster: rasterDiag, explore: exploreDiag } },
+      200,
+      'no-store',
+    );
+  }
   return json(payload);
 };
 
-async function fromSite(kv: Env['GARDEN_EGG'], map: Map<string, MarcheListing>) {
+async function fromSite(
+  kv: Env['GARDEN_EGG'],
+  map: Map<string, MarcheListing>,
+  diag?: SourceDiag,
+) {
+  if (diag) diag.configured = Boolean(kv);
   if (!kv) return;
+  if (diag) diag.attempted = true;
   const [flags, index] = await Promise.all([readFlags(kv), readIndex(kv)]);
+  if (diag) {
+    diag.rawCount = index.listings.length;
+    diag.snapshotPresent = Boolean(index.updatedAt) || index.listings.length > 0;
+    diag.snapshotAgeSeconds = index.updatedAt ? ageSeconds(index.updatedAt) : null;
+  }
   const now = Math.floor(Date.now() / 1000);
   await Promise.all(
     index.listings.map(async (ref) => {
@@ -184,15 +251,21 @@ async function fromSite(kv: Env['GARDEN_EGG'], map: Map<string, MarcheListing>) 
         orderHash: order.orderHash,
         buyOpen: flags.publicBuyEnabled,
       });
+      if (diag) diag.mappedCount += 1;
     }),
   );
 }
 
-async function osGet(url: string, key: string): Promise<unknown> {
+async function osGet(url: string, key: string, diag?: SourceDiag): Promise<unknown> {
+  if (diag) diag.attempted = true;
   const res = await fetch(url, {
     headers: { accept: 'application/json', 'x-api-key': key },
   });
-  if (!res.ok) return null;
+  noteStatus(diag, res.status);
+  if (!res.ok) {
+    if (diag && !diag.errorName) diag.errorName = 'HttpError';
+    return null;
+  }
   return res.json();
 }
 
@@ -259,36 +332,46 @@ function rowFromOrder(order: OsOrder & {
   };
 }
 
-async function fromOpenSeaMaker(key: string, map: Map<string, MarcheListing>) {
+async function fromOpenSeaMaker(key: string, map: Map<string, MarcheListing>, diag?: SourceDiag) {
   for (const chain of ['ethereum', 'base'] as const) {
     const body = (await osGet(
       `https://api.opensea.io/api/v2/orders/${chain}/seaport/listings?maker=${ARTIST_MINT_WALLET}&limit=50`,
       key,
+      diag,
     )) as { orders?: OsOrder[] } | null;
     for (const order of body?.orders || []) {
+      if (diag) diag.rawCount += 1;
       const row = rowFromOrder(order, chain);
-      if (row) upsert(map, row);
+      if (row) {
+        upsert(map, row);
+        if (diag) diag.mappedCount += 1;
+      }
     }
   }
 }
 
-async function fromOpenSeaContracts(key: string, map: Map<string, MarcheListing>) {
+async function fromOpenSeaContracts(key: string, map: Map<string, MarcheListing>, diag?: SourceDiag) {
   await Promise.all(
     NIKX_CONTRACTS.map(async (col) => {
       const chain = col.chain === 'base' ? 'base' : 'ethereum';
       const body = (await osGet(
         `https://api.opensea.io/api/v2/orders/${chain}/seaport/listings?asset_contract_address=${col.address}&limit=50&order_by=created_date`,
         key,
+        diag,
       )) as { orders?: OsOrder[] } | null;
       for (const order of body?.orders || []) {
+        if (diag) diag.rawCount += 1;
         const row = rowFromOrder(order, chain);
-        if (row) upsert(map, row);
+        if (row) {
+          upsert(map, row);
+          if (diag) diag.mappedCount += 1;
+        }
       }
     }),
   );
 }
 
-async function fromOpenSeaCollections(key: string, map: Map<string, MarcheListing>) {
+async function fromOpenSeaCollections(key: string, map: Map<string, MarcheListing>, diag?: SourceDiag) {
   await Promise.all(
     OS_SLUGS.map(async ({ slug, chain }) => {
       let next: string | undefined;
@@ -296,13 +379,17 @@ async function fromOpenSeaCollections(key: string, map: Map<string, MarcheListin
         const url =
           `https://api.opensea.io/api/v2/listings/collection/${slug}/all?limit=50` +
           (next ? `&next=${encodeURIComponent(next)}` : '');
-        const listed = (await osGet(url, key)) as {
+        const listed = (await osGet(url, key, diag)) as {
           listings?: OsOrder[];
           next?: string;
         } | null;
         for (const listing of listed?.listings || []) {
+          if (diag) diag.rawCount += 1;
           const row = rowFromOrder(listing, chain);
-          if (row) upsert(map, row);
+          if (row) {
+            upsert(map, row);
+            if (diag) diag.mappedCount += 1;
+          }
         }
         next = listed?.next;
         if (!next) break;
@@ -310,16 +397,22 @@ async function fromOpenSeaCollections(key: string, map: Map<string, MarcheListin
       const bySlug = (await osGet(
         `https://api.opensea.io/api/v2/orders/${chain}/seaport/listings?collection_slug=${slug}&limit=50`,
         key,
+        diag,
       )) as { orders?: OsOrder[] } | null;
       for (const order of bySlug?.orders || []) {
+        if (diag) diag.rawCount += 1;
         const row = rowFromOrder(order, chain);
-        if (row) upsert(map, row);
+        if (row) {
+          upsert(map, row);
+          if (diag) diag.mappedCount += 1;
+        }
       }
     }),
   );
 }
 
-async function fromRaster(key: string, map: Map<string, MarcheListing>) {
+async function fromRaster(key: string, map: Map<string, MarcheListing>, diag?: SourceDiag) {
+  if (diag) diag.configured = Boolean(key);
   await Promise.all(
     RASTER_SLUGS.map(async (slug) => {
       let after: string | null = null;
@@ -343,6 +436,7 @@ async function fromRaster(key: string, map: Map<string, MarcheListing>) {
           }
         `;
         try {
+          if (diag) diag.attempted = true;
           const res = await fetch('https://api.raster.art/graphql', {
             method: 'POST',
             headers: {
@@ -351,7 +445,11 @@ async function fromRaster(key: string, map: Map<string, MarcheListing>) {
             },
             body: JSON.stringify({ query, variables: { slug, after } }),
           });
-          if (!res.ok) return;
+          noteStatus(diag, res.status);
+          if (!res.ok) {
+            if (diag && !diag.errorName) diag.errorName = 'HttpError';
+            return;
+          }
           const body = (await res.json()) as {
             errors?: unknown;
             data?: {
@@ -371,10 +469,14 @@ async function fromRaster(key: string, map: Map<string, MarcheListing>) {
               } | null;
             };
           };
-          if (body.errors) return;
+          if (body.errors) {
+            if (diag && !diag.errorName) diag.errorName = 'GraphQLError';
+            return;
+          }
           const conn = body.data?.artworkBySlug?.tokens;
           if (!conn) return;
           for (const n of conn.nodes || []) {
+            if (diag) diag.rawCount += 1;
             if (!n?.bestListing) continue;
             const col = findNikxContract(n.contractAddress);
             const tokenId = String(n.tokenId || '').trim();
@@ -400,10 +502,12 @@ async function fromRaster(key: string, map: Map<string, MarcheListing>) {
               href: itemHref(chain, col.address, tokenId),
               source: n.bestListing.marketplaceId === 'opensea' ? 'opensea' : 'raster',
             });
+            if (diag) diag.mappedCount += 1;
           }
           if (!conn.pageInfo?.hasNextPage || !conn.pageInfo.endCursor) return;
           after = conn.pageInfo.endCursor;
-        } catch {
+        } catch (err) {
+          if (diag && !diag.errorName) diag.errorName = err instanceof Error ? err.name : 'Error';
           return;
         }
       }
