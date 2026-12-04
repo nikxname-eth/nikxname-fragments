@@ -40,6 +40,15 @@ const CORS = {
   'Cache-Control': 'public, max-age=30',
 };
 
+type Dropped = {
+  expired: number;
+  noPrice: number;
+  noContract: number;
+  noTokenId: number;
+  wrongContract: number;
+  notActive: number;
+};
+
 type SourceDiag = {
   configured: boolean;
   attempted: boolean;
@@ -49,6 +58,11 @@ type SourceDiag = {
   errorName: string | null;
   snapshotPresent: boolean;
   snapshotAgeSeconds: number | null;
+  /** Set when any response from this source was 2xx. Stripped before the diag is returned. */
+  saw2xx?: boolean;
+  auth?: 'key' | 'none' | 'failed';
+  dropped?: Dropped;
+  snapshotNewestEndTime?: string | null;
 };
 
 function emptyDiag(configured = false): SourceDiag {
@@ -66,12 +80,29 @@ function emptyDiag(configured = false): SourceDiag {
 
 function noteStatus(diag: SourceDiag | undefined, status: number) {
   if (!diag) return;
+  if (status >= 200 && status < 300) diag.saw2xx = true;
   if (
     diag.httpStatus == null ||
     (diag.httpStatus >= 200 && diag.httpStatus < 300 && (status < 200 || status >= 300))
   ) {
     diag.httpStatus = status;
   }
+}
+
+function noteAuth(diag: SourceDiag | undefined, way: 'key' | 'none' | 'failed') {
+  if (!diag) return;
+  if (diag.auth === 'key') return;
+  if (way === 'key') {
+    diag.auth = 'key';
+    return;
+  }
+  if (diag.auth === 'none') return;
+  diag.auth = way;
+}
+
+function visibleDiag(diag: SourceDiag): SourceDiag {
+  const { saw2xx: _saw, ...rest } = diag;
+  return rest;
 }
 
 function ageSeconds(iso: string): number | null {
@@ -161,9 +192,9 @@ export const onRequestGet = async (context: { env: Env; request: Request }) => {
   const osKey = context.env.OPENSEA_API_KEY;
   const rasterKey = context.env.RASTER_API_KEY;
   const map = new Map<string, MarcheListing>();
-  const openseaDiag = diagOn ? emptyDiag(Boolean(osKey)) : undefined;
-  const rasterDiag = diagOn ? emptyDiag(Boolean(rasterKey)) : undefined;
-  const exploreDiag = diagOn ? emptyDiag(Boolean(kv)) : undefined;
+  const openseaDiag = emptyDiag(Boolean(osKey));
+  const rasterDiag = emptyDiag(Boolean(rasterKey));
+  const exploreDiag = emptyDiag(Boolean(kv));
 
   await Promise.all([
     osKey ? fromOpenSeaMaker(osKey, map, openseaDiag) : Promise.resolve(),
@@ -178,9 +209,9 @@ export const onRequestGet = async (context: { env: Env; request: Request }) => {
     ok: true,
     fetchedAt: new Date().toISOString(),
     sources: {
-      opensea: Boolean(osKey) || listings.some((l) => l.source === 'opensea'),
-      raster: Boolean(rasterKey),
-      explore: listings.some((l) => l.source === 'explore'),
+      opensea: Boolean(openseaDiag.saw2xx && openseaDiag.mappedCount > 0),
+      raster: Boolean(rasterDiag.saw2xx && rasterDiag.mappedCount > 0),
+      explore: Boolean(exploreDiag.attempted && exploreDiag.mappedCount > 0),
     },
     count: listings.length,
     listings,
@@ -192,9 +223,16 @@ export const onRequestGet = async (context: { env: Env; request: Request }) => {
       /* ignore */
     }
   }
-  if (diagOn && openseaDiag && rasterDiag && exploreDiag) {
+  if (diagOn) {
     return json(
-      { ...payload, diag: { opensea: openseaDiag, raster: rasterDiag, explore: exploreDiag } },
+      {
+        ...payload,
+        diag: {
+          opensea: visibleDiag(openseaDiag),
+          raster: visibleDiag(rasterDiag),
+          explore: visibleDiag(exploreDiag),
+        },
+      },
       200,
       'no-store',
     );
@@ -211,16 +249,32 @@ async function fromSite(
   if (!kv) return;
   if (diag) diag.attempted = true;
   const [flags, index] = await Promise.all([readFlags(kv), readIndex(kv)]);
+  let newestEnd = 0;
   if (diag) {
     diag.rawCount = index.listings.length;
     diag.snapshotPresent = Boolean(index.updatedAt) || index.listings.length > 0;
     diag.snapshotAgeSeconds = index.updatedAt ? ageSeconds(index.updatedAt) : null;
+    diag.dropped = {
+      expired: 0,
+      noPrice: 0,
+      noContract: 0,
+      noTokenId: 0,
+      wrongContract: 0,
+      notActive: 0,
+    };
+    diag.snapshotNewestEndTime = null;
   }
+  const drop = (kind: keyof Dropped) => {
+    if (diag?.dropped) diag.dropped[kind] += 1;
+  };
   const now = Math.floor(Date.now() / 1000);
   await Promise.all(
     index.listings.map(async (ref) => {
       const order = await readOrder(kv, ref.orderHash);
-      if (!order || order.kind !== 'listing' || order.status !== 'active') return;
+      if (!order || order.kind !== 'listing' || order.status !== 'active') {
+        drop('notActive');
+        return;
+      }
       const chain = order.chain === 'base' ? 'base' : 'ethereum';
       let start = 0;
       let end = 0;
@@ -228,15 +282,32 @@ async function fromSite(
         const c = parseComponents(order.parameters);
         start = Number(c.startTime);
         end = Number(c.endTime);
-        if (assertListing(c, chain)) return;
+        if (Number.isFinite(end) && end > newestEnd) newestEnd = end;
+        const why = assertListing(c, chain);
+        if (why) {
+          drop(why === 'price' ? 'noPrice' : why === 'contract' || why === 'chain' ? 'wrongContract' : 'notActive');
+          return;
+        }
       } catch {
+        drop('notActive');
         return;
       }
-      if (start > now + 30) return;
-      if (end > 0 && end < now) return;
+      if (start > now + 30) {
+        drop('notActive');
+        return;
+      }
+      if (end > 0 && end < now) {
+        drop('expired');
+        return;
+      }
       const col = findNikxContract(order.contract);
       const tokenId = String(order.tokenId || '').trim();
-      if (!col || !tokenId) return;
+      if (!col || !tokenId) {
+        if (!tokenId) drop('noTokenId');
+        else if (!order.contract) drop('noContract');
+        else drop('wrongContract');
+        return;
+      }
       upsert(map, {
         id: order.workId || `${col.seriesId}-${tokenId}`,
         seriesId: col.seriesId,
@@ -254,6 +325,7 @@ async function fromSite(
       if (diag) diag.mappedCount += 1;
     }),
   );
+  if (diag) diag.snapshotNewestEndTime = newestEnd > 0 ? new Date(newestEnd * 1000).toISOString() : null;
 }
 
 async function osGet(url: string, key: string, diag?: SourceDiag): Promise<unknown> {
@@ -411,6 +483,28 @@ async function fromOpenSeaCollections(key: string, map: Map<string, MarcheListin
   );
 }
 
+async function postRaster(key: string, body: string, diag?: SourceDiag): Promise<Response> {
+  const res = await fetch('https://api.raster.art/graphql', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-api-key': key,
+    },
+    body,
+  });
+  if (res.status !== 401 && res.status !== 403) {
+    noteAuth(diag, res.ok ? 'key' : 'failed');
+    return res;
+  }
+  const retry = await fetch('https://api.raster.art/graphql', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body,
+  });
+  noteAuth(diag, retry.ok ? 'none' : 'failed');
+  return retry;
+}
+
 async function fromRaster(key: string, map: Map<string, MarcheListing>, diag?: SourceDiag) {
   if (diag) diag.configured = Boolean(key);
   await Promise.all(
@@ -437,14 +531,7 @@ async function fromRaster(key: string, map: Map<string, MarcheListing>, diag?: S
         `;
         try {
           if (diag) diag.attempted = true;
-          const res = await fetch('https://api.raster.art/graphql', {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              Authorization: `Api-Key ${key}`,
-            },
-            body: JSON.stringify({ query, variables: { slug, after } }),
-          });
+          const res = await postRaster(key, JSON.stringify({ query, variables: { slug, after } }), diag);
           noteStatus(diag, res.status);
           if (!res.ok) {
             if (diag && !diag.errorName) diag.errorName = 'HttpError';

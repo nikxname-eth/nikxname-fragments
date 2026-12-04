@@ -22,6 +22,7 @@ type SourceDiag = {
   errorName: string | null;
   snapshotPresent: boolean;
   snapshotAgeSeconds: number | null;
+  auth?: 'key' | 'none' | 'failed';
 };
 
 function emptyDiag(configured = false): SourceDiag {
@@ -35,6 +36,17 @@ function emptyDiag(configured = false): SourceDiag {
     snapshotPresent: false,
     snapshotAgeSeconds: null,
   };
+}
+
+function noteAuth(bag: SourceDiag | undefined, way: 'key' | 'none' | 'failed') {
+  if (!bag) return;
+  if (bag.auth === 'key') return;
+  if (way === 'key') {
+    bag.auth = 'key';
+    return;
+  }
+  if (bag.auth === 'none') return;
+  bag.auth = way;
 }
 
 function noteStatus(bag: SourceDiag, status: number) {
@@ -81,24 +93,32 @@ async function raster<T>(
   bag?: SourceDiag,
 ): Promise<T | null> {
   if (bag) bag.attempted = true;
+  const body = JSON.stringify({ query, variables });
   const headers: Record<string, string> = { 'content-type': 'application/json' };
-  if (apiKey) headers.Authorization = `Api-Key ${apiKey}`;
-  const res = await fetch(RASTER, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ query, variables }),
-  });
+  if (apiKey) headers['x-api-key'] = apiKey;
+  let res = await fetch(RASTER, { method: 'POST', headers, body });
+  if (apiKey && (res.status === 401 || res.status === 403)) {
+    const retry = await fetch(RASTER, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+    noteAuth(bag, retry.ok ? 'none' : 'failed');
+    res = retry;
+  } else {
+    noteAuth(bag, res.ok ? (apiKey ? 'key' : 'none') : 'failed');
+  }
   if (bag) noteStatus(bag, res.status);
   if (!res.ok) {
     if (bag && !bag.errorName) bag.errorName = 'HttpError';
     return null;
   }
-  const body = (await res.json()) as { data?: T; errors?: unknown };
-  if (body.errors || !body.data) {
-    if (bag && body.errors && !bag.errorName) bag.errorName = 'GraphQLError';
+  const parsed = (await res.json()) as { data?: T; errors?: unknown };
+  if (parsed.errors || !parsed.data) {
+    if (bag && parsed.errors && !bag.errorName) bag.errorName = 'GraphQLError';
     return null;
   }
-  return body.data;
+  return parsed.data;
 }
 
 function short(address: string): string {
