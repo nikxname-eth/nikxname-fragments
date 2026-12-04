@@ -76,6 +76,8 @@ export type ExploreWork = {
   /** Exact master length in seconds, when an export must match the cut. */
   nativeSeconds?: number;
   voidSubgroup?: 'artwork' | 'flutter-editions' | 'guardians';
+  /** Fragment media map. Absent means the Theatre still offers a sound toggle. */
+  hasAudio?: boolean;
 };
 
 export type ExploreSeries = {
@@ -150,7 +152,9 @@ export const SERIES: ExploreSeries[] = [
 
 This series emerged during a time of personal adversity, recovering from a hand injury, finding solace and inspiration in the vastness of nature and the cosmos. Constraint turned method and style, “The Void” reflects a contemplative exploration of life’s mysteries, capturing the essence of existence through my artistic lens.
 
-Created using Digital Paint, each artwork resonates with cosmic rhythms and human longing. The medium’s fluidity allows for layered distortions and fractured blends, creating depth through thousands of strokes that merge hues of blue, black, and white. These marks transform chaos into form, each piece a deliberate act born from the artist’s physical struggle and a testament to dreams extracted from the void.`,
+Created using Digital Paint, each artwork resonates with cosmic rhythms and human longing. The medium’s fluidity allows for layered distortions and fractured blends, creating depth through thousands of strokes that merge hues of blue, black, and white. These marks transform chaos into form, each piece a deliberate act born from the artist’s physical struggle and a testament to dreams extracted from the void.
+
+Flutter Into The Void and the GUARDIAN animations came later, as gifts to the collection.`,
     rasterUrl: RASTER_SERIES['the-void'],
   },
   {
@@ -318,6 +322,7 @@ export function getFragmentWorks(now = Date.now()): ExploreWork[] {
       mediaType: 'video' as const,
       manifoldUrl: claim?.manifoldUrl,
       pieceNumber: piece,
+      hasAudio: FRAGMENT_SITE_MEDIA[piece]?.hasAudio,
       mintPrice: claim?.mintPrice,
       tags: isLive ? ['live'] : undefined,
       sort: piece,

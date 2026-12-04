@@ -2,12 +2,9 @@ import { useEffect, useState } from 'react';
 import Head from 'next/head';
 import {
   WOULD_IT_BANNER,
-  WOULD_IT_LIST_ETH,
   WOULD_IT_PANEL_A,
   WOULD_IT_PANEL_B,
   WOULD_IT_PANEL_C,
-  WOULD_IT_PANEL_LIST_AT,
-  WOULD_IT_PANEL_REVEAL_AT,
   WOULD_IT_SHARE,
   WOULD_PANELS,
   WOULD_SETS,
@@ -15,7 +12,6 @@ import {
   wouldItTokenId,
   wouldPanelListed,
   wouldPanelRevealed,
-  wouldPanelSoonLabel,
   wouldPanelThumb,
   type WouldPanelRow,
 } from '../config/would-it';
@@ -26,35 +22,21 @@ import { willItLookSrc, willItPreviewSrc } from '../lib/willItWorks';
 
 const PAGE_URL = 'https://explore.nikxart.xyz/will-it';
 const PAGE_TITLE = 'Will It.. · Nikxname';
-const PAGE_DESC = 'To be revealed one panel at a time.';
+const PAGE_DESC = 'Revealed one panel at a time.';
 
-function ReloadPrompt() {
-  const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => {
-    const loaded = Date.now();
-    const revealAt = Date.parse(WOULD_IT_PANEL_REVEAL_AT[3] ?? '');
-    const listAt = Date.parse(WOULD_IT_PANEL_LIST_AT[3] ?? '');
-    const tick = () => {
-      const n = Date.now();
-      if (listAt && n >= listAt && loaded < listAt) {
-        setMsg(`Panel 3 is listed at ${WOULD_IT_LIST_ETH} ETH. Reload to see live availability.`);
-      } else if (revealAt && n >= revealAt && loaded < revealAt) {
-        setMsg('Panel 3 metadata is updating. Reload to see the new work.');
-      }
-    };
-    tick();
-    const id = window.setInterval(tick, 8000);
-    return () => window.clearInterval(id);
-  }, []);
-  if (!msg) return null;
-  return (
-    <div className="ex-reload-prompt" role="status">
-      <p>{msg}</p>
-      <button type="button" onClick={() => window.location.reload()}>
-        Reload
-      </button>
-    </div>
-  );
+/** Keep a live label unless it still carries a price, a date, or launch language. */
+function panelStatusLabel(row: WouldPanelRow | undefined, panel: number): string {
+  const live = row?.label?.trim() || '';
+  const blocked =
+    /eth/i.test(live) ||
+    /\d+\.\d+/.test(live) ||
+    /\b(?:listed|available|launch|offer)\b/i.test(live) ||
+    /metadata is updating/i.test(live) ||
+    /\b(?:am|pm)\b/i.test(live) ||
+    /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)\b/i.test(live) ||
+    /coming soon/i.test(live);
+  if (live && !blocked) return live;
+  return wouldPanelRevealed(panel) ? 'Revealed' : 'Yet to be revealed';
 }
 
 export default function WillItPage() {
@@ -163,7 +145,7 @@ export default function WillItPage() {
         <section className="ex-series-intro ex-collection-hero">
           <p className="ex-series-label">A Familiar Burn · 3 canvas artwork</p>
           <h1 className="ex-series-title">Will It..</h1>
-          <p className="ex-series-desc">To be revealed one panel at a time</p>
+          <p className="ex-series-desc">Revealed one panel at a time</p>
         </section>
 
         <section className="ex-would-hero" aria-label="Triptych">
@@ -210,11 +192,7 @@ export default function WillItPage() {
                       const listed = wouldPanelListed(panel);
                       const status = row?.status ?? (listed ? 'available' : 'soon');
                       const href = wouldItOpenSeaItem(tokenId);
-                      const sub =
-                        row?.label ||
-                        (listed
-                          ? `Listed · ${WOULD_IT_LIST_ETH} ETH`
-                          : wouldPanelSoonLabel(panel));
+                      const sub = panelStatusLabel(row, panel);
                       return (
                         <a
                           key={panel}
@@ -245,9 +223,6 @@ export default function WillItPage() {
                               <span className="ex-would-status-dot" aria-hidden="true" />
                               {sub}
                             </span>
-                            {row?.offer ? (
-                              <span className="ex-would-offer">Offer {row.offer}</span>
-                            ) : null}
                           </span>
                         </a>
                       );
@@ -260,20 +235,12 @@ export default function WillItPage() {
 
           <section className="ex-would-copy ex-would-copy--after">
             <p>
-              A triptych as three canvases is multifold. Economical structure. Belief in the value
-              of the painting — that it can exist through fractional ownership. One does not need to
-              own every panel to enjoy it. Ownership brings its own value.
+              As three canvases, the triptych can be held in parts. One needn't own every panel to
+              enjoy the painting; it lives across all three.
             </p>
             <p>
               Each panel can also stand wholly on its own, should someone desire it, and that adds
               to the story of the work.
-            </p>
-            <p>
-              As canvases reveal, patrons are welcome to place offers on unrevealed tokens if they
-              wish to get ahead of the launch. Each listed panel is{' '}
-              <strong>{WOULD_IT_LIST_ETH} ETH</strong>. Panel 3 — the last remaining — becomes
-              available at <strong>8PM EST, 21 September</strong>. Metadata updates around{' '}
-              <strong>7:50PM</strong>.
             </p>
           </section>
 
@@ -348,8 +315,6 @@ export default function WillItPage() {
           </button>
         ) : null}
       </div>
-
-      <ReloadPrompt />
 
       {look ? (
         <CanvasLook

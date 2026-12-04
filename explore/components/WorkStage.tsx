@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import type { ExploreWork, SeriesId } from '../config/catalog';
 import { SERIES, getSeriesById, LIVE_SITE } from '../config/catalog';
-import { getChainCollection } from '../lib/chainWorks';
+import { getChainCollection, voidPosition } from '../lib/chainWorks';
 import { workAlt } from '../lib/content';
 import { fetchTokenOwner, type OwnerResult } from '../lib/owner';
 import { downloadAsset } from '../lib/downloadAsset';
@@ -78,11 +78,22 @@ export function WorkStage({
   const nextWork = canNext ? collectionWorks[index + 1] : null;
   const prevWork = canPrev ? collectionWorks[index - 1] : null;
   const fragmentTotal = collectionWorks.filter((w) => w.kind === 'fragment').length;
+  const voidPos = voidPosition(work, collectionWorks);
   const placeLine =
     work?.kind === 'fragment' && work.pieceNumber != null
       ? `Fragment ${work.pieceNumber} of ${fragmentTotal || work.pieceNumber}`
-      : index >= 0 && collectionWorks.length > 1
-        ? `${index + 1} of ${collectionWorks.length}`
+      : voidPos
+        ? voidPos.kind === 'artwork'
+          ? `${voidPos.n} of ${voidPos.total}`
+          : ''
+        : index >= 0 && collectionWorks.length > 1
+          ? `${index + 1} of ${collectionWorks.length}`
+          : '';
+  const voidKick =
+    voidPos?.kind === 'artwork'
+      ? `${voidPos.n} of ${voidPos.total}`
+      : voidPos?.kind === 'gift'
+        ? 'Gift to the collection'
         : '';
 
   const seriesIdx = work ? THEATRE_SERIES.indexOf(work.seriesId) : -1;
@@ -116,6 +127,13 @@ export function WorkStage({
   const [saveError, setSaveError] = useState(false);
   const [qShow, setQShow] = useState(true);
   const qTimer = useRef(0);
+  const [videoMuted, setVideoMuted] = useState(true);
+  const [videoPaused, setVideoPaused] = useState(true);
+  const [videoAskPlay, setVideoAskPlay] = useState(false);
+  const [videoTime, setVideoTime] = useState(0);
+  const [videoDur, setVideoDur] = useState(0);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [armedSrc, setArmedSrc] = useState('');
   const [magnifyOn, setMagnifyOn] = useState(false);
   const [observeOpen, setObserveOpen] = useState(false);
   const [setOn, setSetOn] = useState(false);
@@ -145,6 +163,14 @@ export function WorkStage({
   const fullSrc = fullSrcRaw;
   const hang = work ? hangFor(work) : null;
   const posterSrc = hang?.url1280 || (work ? catalogueThumbUrl(preferStill(work), 720) || preferStill(work) : '');
+  if (armedSrc !== fullSrc) {
+    setArmedSrc(fullSrc);
+    setVideoMuted(true);
+    setVideoPaused(true);
+    setVideoAskPlay(false);
+    setVideoTime(0);
+    setVideoDur(0);
+  }
 
   const statement = useMemo(() => {
     if (!work) return '';
@@ -253,6 +279,71 @@ export function WorkStage({
   }, [work?.id, flashQuality]);
 
   useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const apply = () => setReduceMotion(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+
+  useEffect(() => {
+    if (!isVideo) return;
+    let dead = false;
+    let timer = 0;
+    const arm = () => {
+      const node = mediaNodeRef.current;
+      if (!(node instanceof HTMLVideoElement) || dead) return;
+      node.muted = true;
+      node.defaultMuted = true;
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reveal = () => {
+        if (dead) return;
+        setMediaReady(true);
+        if (node.videoWidth && node.videoHeight) setArtAr(node.videoWidth / node.videoHeight);
+      };
+      if (node.readyState >= 2) reveal();
+      // resetView clears the ready flag in an earlier effect. Re-apply after it.
+      const later = window.setTimeout(reveal, 0);
+      if (reduced) {
+        node.pause();
+        setVideoAskPlay(true);
+        setVideoPaused(true);
+        reveal();
+        window.setTimeout(() => {
+          if (!dead) reveal();
+        }, 50);
+        window.clearTimeout(later);
+        return;
+      }
+      timer = window.setTimeout(() => {
+        if (dead) return;
+        if (node.paused) setVideoAskPlay(true);
+        reveal();
+      }, 5000);
+      const started = node.play();
+      if (started && typeof started.then === 'function') {
+        started.then(() => {
+          if (dead) return;
+          window.clearTimeout(timer);
+          setVideoAskPlay(false);
+          reveal();
+        }).catch(() => {
+          if (dead) return;
+          window.clearTimeout(timer);
+          setVideoAskPlay(true);
+          setVideoPaused(true);
+          reveal();
+        });
+      }
+    };
+    arm();
+    return () => {
+      dead = true;
+      window.clearTimeout(timer);
+    };
+  }, [isVideo, fullSrc, work?.id]);
+
+  useEffect(() => {
     if (!work || isVideo || tierId !== 'fit') return;
     const next = hangFor(work)?.url;
     if (!next) return;
@@ -348,6 +439,23 @@ export function WorkStage({
   useEffect(() => {
     if (!work) return;
     const onKey = (event: KeyboardEvent) => {
+      if (event.key === ' ' || event.code === 'Space') {
+        const target = event.target instanceof Element ? event.target : null;
+        if (target?.closest('button, a, input, select, textarea')) return;
+        const node = mediaNodeRef.current;
+        if (!(node instanceof HTMLVideoElement)) return;
+        event.preventDefault();
+        if (node.paused) {
+          const started = node.play();
+          if (started && typeof started.then === 'function') {
+            started.then(() => setVideoAskPlay(false)).catch(() => setVideoAskPlay(true));
+          }
+        } else {
+          node.pause();
+          setVideoAskPlay(true);
+        }
+        return;
+      }
       if (event.key === 'Escape') {
         if (observeOpen) {
           event.preventDefault();
@@ -450,6 +558,7 @@ export function WorkStage({
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
+    if (isVideo) flashQuality();
     if ((e.target as HTMLElement).closest('button, a, input')) return;
     pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointersRef.current.size >= 2 && !isVideo) {
@@ -576,14 +685,18 @@ export function WorkStage({
               <span className="ex-theatre-kicker">
                 {showSet ? (
                   '1 of 1 · Panels 01–03'
+                ) : sitting && voidPos?.kind === 'gift' ? (
+                  `The Void · ${voidKick}`
                 ) : sitting && placeLine ? (
                   placeLine
                 ) : (
                   seriesLabel
                 )}
-                {!showSet && !sitting && collectionWorks.length > 1 && index >= 0
-                  ? ` · ${index + 1} of ${collectionWorks.length}`
-                  : ''}
+                {!showSet && !sitting && voidKick
+                  ? ` · ${voidKick}`
+                  : !showSet && !sitting && !voidPos && collectionWorks.length > 1 && index >= 0
+                    ? ` · ${index + 1} of ${collectionWorks.length}`
+                    : ''}
                 {!showSet && sitting ? (
                   <span className="ex-theatre-dwell" aria-label="Time with this work">
                     {Math.floor(satFor / 60)}:{String(satFor % 60).padStart(2, '0')}
@@ -759,20 +872,38 @@ export function WorkStage({
                   key={fullSrc}
                   ref={(n) => {
                     mediaNodeRef.current = n;
+                    if (n) n.muted = videoMuted;
                   }}
                   className={`ex-theatre-media${mediaReady ? ' is-ready' : ''}`}
                   src={fullSrc}
                   poster={posterSrc || undefined}
-                  controls
+                  muted={videoMuted}
                   playsInline
-                  autoPlay
+                  autoPlay={!reduceMotion}
                   loop
                   preload="metadata"
-                  onLoadedData={(e) => {
-                    setMediaReady(true);
+                  onLoadedMetadata={(e) => {
                     const v = e.currentTarget;
+                    setMediaReady(true);
+                    if (Number.isFinite(v.duration)) setVideoDur(v.duration);
                     if (v.videoWidth && v.videoHeight) setArtAr(v.videoWidth / v.videoHeight);
                   }}
+                  onLoadedData={(e) => {
+                    const v = e.currentTarget;
+                    setMediaReady(true);
+                    if (v.videoWidth && v.videoHeight) setArtAr(v.videoWidth / v.videoHeight);
+                  }}
+                  onCanPlay={() => setMediaReady(true)}
+                  onPlay={() => {
+                    setVideoPaused(false);
+                    setVideoAskPlay(false);
+                    setMediaReady(true);
+                  }}
+                  onPause={() => {
+                    setVideoPaused(true);
+                    setVideoAskPlay(true);
+                  }}
+                  onTimeUpdate={(e) => setVideoTime(e.currentTarget.currentTime)}
                   onError={() => {
                     const lower = lowerTierId(tiers, tierId);
                     if (lower) {
@@ -830,6 +961,110 @@ export function WorkStage({
                   }}
                 />
               )}
+            {isVideo && videoAskPlay ? (
+              <button
+                type="button"
+                className="ex-theatre-play"
+                aria-label="Play"
+                onClick={() => {
+                  const node = mediaNodeRef.current;
+                  if (!(node instanceof HTMLVideoElement)) return;
+                  const started = node.play();
+                  if (started && typeof started.then === 'function') {
+                    started.then(() => setVideoAskPlay(false)).catch(() => setVideoAskPlay(true));
+                  }
+                  flashQuality();
+                }}
+              >
+                <svg viewBox="0 0 12 12" aria-hidden="true">
+                  <path d="M3.2 1.8v8.4L10.2 6 3.2 1.8z" fill="currentColor" />
+                </svg>
+              </button>
+            ) : null}
+            {isVideo ? (
+              <div className={`ex-theatre-vc${qShow ? ' is-show' : ''}`}>
+                <button
+                  type="button"
+                  aria-label={videoPaused ? 'Play' : 'Pause'}
+                  onClick={() => {
+                    const node = mediaNodeRef.current;
+                    if (!(node instanceof HTMLVideoElement)) return;
+                    if (node.paused) {
+                      const started = node.play();
+                      if (started && typeof started.then === 'function') {
+                        started.catch(() => setVideoAskPlay(true));
+                      }
+                    } else {
+                      node.pause();
+                    }
+                    flashQuality();
+                  }}
+                >
+                  {videoPaused ? (
+                    <svg viewBox="0 0 12 12" aria-hidden="true">
+                      <path d="M3.2 1.8v8.4L10.2 6 3.2 1.8z" fill="currentColor" />
+                    </svg>
+                  ) : (
+                    <svg viewBox="0 0 12 12" aria-hidden="true">
+                      <path d="M3 2h2.2v8H3V2zm3.8 0H9v8H6.8V2z" fill="currentColor" />
+                    </svg>
+                  )}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={videoDur || 0}
+                  step={0.01}
+                  value={videoDur ? Math.min(videoTime, videoDur) : 0}
+                  aria-label="Progress"
+                  onChange={(e) => {
+                    const node = mediaNodeRef.current;
+                    const next = Number(e.target.value);
+                    if (node instanceof HTMLVideoElement) node.currentTime = next;
+                    setVideoTime(next);
+                    flashQuality();
+                  }}
+                />
+                {work.hasAudio !== false ? (
+                  <button
+                    type="button"
+                    aria-label={videoMuted ? 'Sound off' : 'Sound on'}
+                    onClick={() => {
+                      const node = mediaNodeRef.current;
+                      const next = !videoMuted;
+                      setVideoMuted(next);
+                      if (node instanceof HTMLVideoElement) {
+                        node.muted = next;
+                        if (!next) {
+                          const started = node.play();
+                          if (started && typeof started.then === 'function') started.catch(() => {});
+                        }
+                      }
+                      flashQuality();
+                    }}
+                  >
+                    <svg viewBox="0 0 12 12" aria-hidden="true">
+                      <path
+                        d="M2 4.5h1.6L6.2 2.2v7.6L3.6 7.5H2v-3z"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1"
+                      />
+                      {videoMuted ? (
+                        <path d="M8 4.4 10.6 7.6M10.6 4.4 8 7.6" stroke="currentColor" strokeWidth="1" />
+                      ) : (
+                        <path
+                          d="M8.1 4.2a2.4 2.4 0 0 1 0 3.6M9.4 3a4 4 0 0 1 0 6"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1"
+                        />
+                      )}
+                    </svg>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             </div>
             </div>
             </div>
@@ -1124,7 +1359,7 @@ export function WorkStage({
                     )}
                     {work.openSeaUrl && (
                       <a href={work.openSeaUrl} target="_blank" rel="noopener noreferrer">
-                        OpenSea Link
+                        View on OpenSea <OutArrow />
                       </a>
                     )}
                     {work.manifoldUrl && (
@@ -1154,9 +1389,13 @@ export function WorkStage({
                   >
                     ‹ Prev
                   </button>
-                  <span className="ex-theatre-count">
-                    {index + 1} / {collectionWorks.length}
-                  </span>
+                  {voidPos?.kind === 'gift' ? null : (
+                    <span className="ex-theatre-count">
+                      {voidPos?.kind === 'artwork'
+                        ? `${voidPos.n} / ${voidPos.total}`
+                        : `${index + 1} / ${collectionWorks.length}`}
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="ex-theatre-btn ghost"

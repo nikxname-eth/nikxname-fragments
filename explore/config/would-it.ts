@@ -6,7 +6,6 @@ export const WOULD_IT_OPENSEA_ACTIVITY = 'https://opensea.io/collection/a-famili
 export const WOULD_IT_COLLECTION = 'https://explore.nikxart.xyz/a-familiar-burn';
 export const WOULD_IT_RASTER =
   'https://www.raster.art/artwork/a-familiar-burn-by-nikxname?sort=listing';
-export const WOULD_IT_LIST_ETH = '0.008';
 /** Panel 2 listed 14 Sep; Panel 3 (last remaining) lists 8:00 PM Eastern, 21 Sep 2026. */
 export const WOULD_IT_PANEL_LIST_AT: Partial<Record<number, string>> = {
   2: '2026-09-14T10:00:00-04:00',
@@ -117,10 +116,9 @@ export function wouldPanelListed(panel: number, now = Date.now()): boolean {
   return now >= Date.parse(at);
 }
 
-export function wouldPanelSoonLabel(panel: number): string {
-  if (panel === 2) return 'Available 10AM EST · 14 Sep';
-  if (panel === 3) return 'Available 8PM EST · 21 Sep';
-  return 'Coming soon';
+/** Shown when a panel has no live status. Date maps stay; they are not printed. */
+export function wouldPanelSoonLabel(panel: number, now = Date.now()): string {
+  return wouldPanelRevealed(panel, now) ? 'Revealed' : 'Yet to be revealed';
 }
 
 export function wouldPanelThumb(panel: number): string {

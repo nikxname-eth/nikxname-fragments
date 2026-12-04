@@ -6701,3 +6701,89 @@ html.rd-dark .bo .ex-footer-copy,html.rd-dark .bo .ex-footer-links a{color:var(-
 @media (max-width:600px){
   .ex-site-banner{max-width:60vw}
 }
+
+/* Fragment video controls. Native controls stay off. */
+.ex-theatre-play{
+  position:absolute;left:50%;top:50%;z-index:5;transform:translate(-50%,-50%);
+  width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;
+  border:1px solid rgba(196,164,132,0.55);background:rgba(6,6,10,0.42);
+  color:var(--cream);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+}
+.ex-theatre-play svg{display:block;width:14px;height:14px}
+.ex-theatre-vc{
+  position:absolute;left:0;right:0;bottom:0;z-index:4;
+  display:flex;align-items:center;gap:2px;padding:0 6px;
+  opacity:0;pointer-events:none;transition:opacity 0.4s ease;
+}
+.ex-theatre-vc.is-show{opacity:1;pointer-events:auto}
+.ex-theatre-vc button{
+  flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;
+  border-radius:50%;border:1px solid rgba(196,164,132,0.45);background:transparent;
+  color:var(--cream);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+}
+.ex-theatre-vc button svg{display:block;width:14px;height:14px}
+.ex-theatre-vc input[type=range]{
+  flex:1 1 auto;height:44px;min-height:44px;margin:0;padding:0;cursor:pointer;
+  appearance:none;-webkit-appearance:none;background:transparent;accent-color:var(--rose-gold);
+}
+.ex-theatre-vc input[type=range]::-webkit-slider-runnable-track{
+  height:1px;background:var(--rose-gold);
+}
+.ex-theatre-vc input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:8px;height:8px;margin-top:-3.5px;
+  border:0;border-radius:50%;background:var(--cream);
+}
+.ex-theatre-vc input[type=range]::-moz-range-track{
+  height:1px;background:var(--rose-gold);border:0;
+}
+.ex-theatre-vc input[type=range]::-moz-range-thumb{
+  width:8px;height:8px;border:0;border-radius:50%;background:var(--cream);
+}
+
+/* Hit areas only. No change to type, colour, or the box the text sits in. */
+.ex-mark,.ex-nav-link,.ex-nav-garden,.ex-nav .ex-theme-btn,
+.ex-theatre-resource-links a,
+.ex-orbit-filter button,.ex-orbit-tools button,
+.ex-footer-links > a,.ex-footer-links .ex-collectors-tab,.ex-footer-links .ex-collectors-door{
+  position:relative;
+}
+.ex-mark::after,.ex-nav-link::after,.ex-nav-garden::after,.ex-nav .ex-theme-btn::after,
+.ex-theatre-resource-links a::after,
+.ex-orbit-filter button::after,.ex-orbit-tools button::after,
+.ex-footer-links > a::after,.ex-footer-links .ex-collectors-tab::after,.ex-footer-links .ex-collectors-door::after{
+  content:"";position:absolute;pointer-events:auto;
+}
+@media (max-width:720px){
+  .ex-mark::after,.ex-nav-link::after,.ex-nav-garden::after,.ex-nav .ex-theme-btn::after{
+    left:-3px;right:-3px;top:50%;height:44px;transform:translateY(-50%);
+  }
+  .ex-footer-links > a::after{left:-4px;right:-4px;top:50%;height:42px;transform:translateY(-50%)}
+}
+@media (min-width:721px){
+  .ex-nav-link::after,.ex-nav-garden::after{
+    left:calc(-1 * clamp(7px, 1vw, 11px));right:calc(-1 * clamp(7px, 1vw, 11px));
+    top:50%;height:44px;transform:translateY(-50%);
+  }
+  .ex-mark::after{
+    left:calc(-1 * clamp(8px, 1.2vw, 14px));right:calc(-1 * clamp(8px, 1.2vw, 14px));
+    top:50%;height:44px;transform:translateY(-50%);
+  }
+  .ex-nav .ex-theme-btn::after{
+    left:calc(-1 * clamp(6px, 1vw, 12px));right:calc(-1 * clamp(6px, 1vw, 12px));
+    top:50%;height:44px;transform:translateY(-50%);
+  }
+  .ex-footer-links > a::after{
+    left:calc(-1 * clamp(7px, 1vw, 12px));right:calc(-1 * clamp(7px, 1vw, 12px));
+    top:50%;height:44px;transform:translateY(-50%);
+  }
+}
+.ex-theatre-resource-links a::after{left:0;right:0;top:-4px;bottom:-4px}
+.ex-orbit-filter button::after{left:-7px;right:-7px;top:-5px;bottom:-5px}
+.ex-orbit-tools button::after{left:-7px;right:-7px;top:50%;height:44px;transform:translateY(-50%)}
+.ex-orbit.is-phone .ex-orbit-chips button::after{left:-4px;right:-4px;top:0;bottom:0;height:auto;transform:none}
+.ex-orbit.is-phone .ex-orbit-tools button::after{left:-7px;right:-7px;top:0;bottom:0;height:auto;transform:none}
+.ex-footer-links .ex-collectors-tab::after{left:-4px;right:-2px;top:50%;height:42px;transform:translateY(-50%)}
+.ex-footer-links .ex-collectors-door::after{left:-2px;right:-2px;top:50%;height:44px;transform:translateY(-50%)}
+@media (min-width:721px){
+  .ex-footer-links .ex-collectors-tab::after{height:44px}
+}

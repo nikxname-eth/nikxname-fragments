@@ -219,9 +219,14 @@ export default function AtelierPage() {
             Pull collectors to load every holder.. .eth names included.
           </p>
           {status === 'locked' || status === 'error' ? (
-            <button type="button" className="ex-garden-enter" onClick={() => void connect()}>
-              {admin ? 'Sign to open' : 'Enter with wallet'}
-            </button>
+            <>
+              <button type="button" className="ex-garden-enter" onClick={() => void connect()}>
+                {admin ? 'Sign to open' : 'Enter with wallet'}
+              </button>
+              <p className="ex-garden-status">
+                To open the Atelier, your wallet will ask you to sign a short message. It isn't a transaction, and no funds move.
+              </p>
+            </>
           ) : null}
           {arrival ? <p className="ex-atelier-lead">From Burnout · {arrival}</p> : null}
           {note ? <p className="ex-atelier-note">{note}</p> : null}

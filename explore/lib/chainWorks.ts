@@ -90,6 +90,41 @@ function classifyVoidSubgroup(name: string): VoidSubgroup {
   return 'artwork';
 }
 
+/** Same title rules as classifyVoidSubgroup when the stored group is missing. */
+export function voidSubgroupOf(work: {
+  title?: string;
+  voidSubgroup?: string;
+}): VoidSubgroup {
+  if (
+    work.voidSubgroup === 'artwork' ||
+    work.voidSubgroup === 'flutter-editions' ||
+    work.voidSubgroup === 'guardians'
+  ) {
+    return work.voidSubgroup;
+  }
+  return classifyVoidSubgroup(work.title || '');
+}
+
+export type VoidPlace = { kind: 'artwork'; n: number; total: number } | { kind: 'gift' };
+
+/**
+ * Position among Void artworks only. Gifts, and any work not in that list,
+ * have no number. Other collections return null.
+ */
+export function voidPosition(
+  work: { id: string; seriesId?: string; title?: string; voidSubgroup?: string } | null | undefined,
+  list: { id: string; seriesId?: string; title?: string; voidSubgroup?: string }[],
+): VoidPlace | null {
+  if (!work || work.seriesId !== 'the-void') return null;
+  const artworks = list.filter(
+    (item) => item.seriesId === 'the-void' && voidSubgroupOf(item) === 'artwork',
+  );
+  if (voidSubgroupOf(work) !== 'artwork') return { kind: 'gift' };
+  const at = artworks.findIndex((item) => item.id === work.id);
+  if (at < 0) return { kind: 'gift' };
+  return { kind: 'artwork', n: at + 1, total: artworks.length };
+}
+
 function subgroupSortKey(g: VoidSubgroup): number {
   if (g === 'artwork') return 0;
   if (g === 'flutter-editions') return 1;

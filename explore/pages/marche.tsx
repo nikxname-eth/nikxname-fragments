@@ -447,7 +447,7 @@ function MarcheStageSide({
         <div className="ex-theatre-resource-links">
           {href ? (
             <a href={href} target="_blank" rel="noopener noreferrer">
-              OpenSea Link
+              View on OpenSea
             </a>
           ) : null}
           {work?.manifoldUrl ? (
@@ -505,7 +505,7 @@ function MarcheStageSide({
             target="_blank"
             rel="noopener noreferrer"
           >
-            {listed?.source === 'raster' ? 'Raster Link' : 'OpenSea Link'}
+            {listed?.source === 'raster' ? 'Raster Link' : 'View on OpenSea'}
           </a>
           <p className="ex-atelier-note">
             This ask was not signed on the Marché. Payment for it happens on that market.

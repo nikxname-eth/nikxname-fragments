@@ -120,6 +120,7 @@ Each title below is one public page. The sitemap lists the same addresses.
 - [Clouded Veil](https://explore.nikxart.xyz/the-void/clouded-veil)
 - [Wave](https://explore.nikxart.xyz/the-void/wave)
 - [Into The Abyss](https://explore.nikxart.xyz/the-void/into-the-abyss)
+Gifts to the collection:
 - [Flutter Into The Void](https://explore.nikxart.xyz/the-void/flutter-into-the-void)
 - [GUARDIAN | Dawn Cipher](https://explore.nikxart.xyz/the-void/guardian-dawn-cipher)
 - [GUARDIAN | Ivory Mist](https://explore.nikxart.xyz/the-void/guardian-ivory-mist)

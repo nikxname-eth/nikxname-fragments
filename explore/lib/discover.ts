@@ -9,7 +9,7 @@ import {
   type ExploreWork,
   type SeriesId,
 } from '../config/catalog';
-import { getAfbSpecialEditions } from './chainWorks';
+import { getAfbSpecialEditions, voidSubgroupOf } from './chainWorks';
 import { getEmbersWorks } from './embersWorks';
 import { shareCardUrl } from './previews';
 import { isWorkReleased } from './release';
@@ -234,6 +234,10 @@ export function collectionGraph(seriesId: SeriesId, pageUrl: string, landing?: E
     };
   }
   const works = seriesId === 'market' ? [] : indexableWorks(seriesId);
+  const listed =
+    seriesId === 'the-void'
+      ? works.filter((work) => voidSubgroupOf(work) === 'artwork')
+      : works;
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -246,7 +250,8 @@ export function collectionGraph(seriesId: SeriesId, pageUrl: string, landing?: E
         creator: { '@id': ARTIST_ID },
         mainEntity: {
           '@type': 'ItemList',
-          itemListElement: works.map((work, index) => ({
+          ...(seriesId === 'the-void' ? { numberOfItems: listed.length } : {}),
+          itemListElement: listed.map((work, index) => ({
             '@type': 'ListItem',
             position: index + 1,
             name: work.title,
@@ -298,7 +303,17 @@ export function llmsText(urls: DiscoverUrl[]): string {
   }
   lines.push('', '## Works', '', 'Each title below is one public page. The sitemap lists the same addresses.', '');
   const works = urls.filter((url) => url.loc.split('/').length > 4);
+  const voidGiftLocs = new Set(
+    indexableWorks('the-void')
+      .filter((work) => voidSubgroupOf(work) !== 'artwork')
+      .map((work) => collectionHref('the-void', canonicalSlug(work))),
+  );
+  let giftLine = false;
   for (const url of works) {
+    if (!giftLine && voidGiftLocs.has(url.loc)) {
+      lines.push('Gifts to the collection:');
+      giftLine = true;
+    }
     lines.push(`- [${url.title}](${url.loc})`);
   }
   return lines.join('\n');

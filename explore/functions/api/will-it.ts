@@ -6,7 +6,6 @@
 
 import {
   WOULD_IT_CONTRACT,
-  WOULD_IT_LIST_ETH,
   WOULD_IT_OPENSEA,
   WOULD_IT_RASTER,
   WOULD_IT_TREASURY,
@@ -102,12 +101,9 @@ async function buildStatus(env: Env) {
       label = wouldPanelSoonLabel(row.panel);
     } else {
       status = 'available';
-      label = listing?.price ? `Listed · ${listing.price}` : `Listed · ${WOULD_IT_LIST_ETH} ETH`;
+      label = wouldPanelRevealed(row.panel) ? 'Revealed' : 'Yet to be revealed';
     }
     const offer = offers.get(row.tokenId);
-    if (offer && status !== 'sold') {
-      label = `${label} · Offer ${offer}`;
-    }
     panels[key] = {
       key,
       letter: row.letter,
