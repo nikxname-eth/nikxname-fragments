@@ -4070,7 +4070,7 @@ button.ex-garden-fly{pointer-events:auto}
 .ex-marche-card.is-ember .ex-marche-media{background:#050506}
 .theme-light .ex-marche-card.is-ember .ex-marche-media{background:var(--wall)}
 .ex-marche-card.is-ember .ex-marche-media img{
-  object-fit:contain;object-position:center;box-sizing:border-box;padding:18%;transform:none;
+  object-fit:cover;object-position:50% 50%;box-sizing:border-box;padding:0;transform:none;
 }
 .ex-marche-stage.is-ember .ex-marche-stage-art img,
 .ex-marche-stage.is-ember .ex-marche-stage-art video{

@@ -54,7 +54,7 @@
   },
   "marche": {
     "plateName": "Marché",
-    "plateSubLines": ["where works find", "their walls.."],
+    "plateSubLines": ["where works find ", "their walls.."],
     "listedKicker": "Listings",
     "lookingKicker": "Looking",
     "listedLead": "Live listings from the studio, OpenSea and Raster. Studio asks can be collected here.",

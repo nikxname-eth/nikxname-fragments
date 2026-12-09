@@ -153,6 +153,10 @@ function hideFromLooking(work: ExploreWork, keys: Set<string>): boolean {
 
 function marcheStill(work?: ExploreWork): string {
   if (!work) return '';
+  if (work.tags?.includes('embers')) {
+    const thumb = work.coverUrl?.match(/\/embers\/thumbs\/([^/?#]+)\.webp(?:\?|$)/i);
+    if (thumb) return `/embers/squares/${thumb[1]}.webp`;
+  }
   return (
     catalogueThumbUrl(work.coverUrl, 720) ||
     work.coverUrl ||
