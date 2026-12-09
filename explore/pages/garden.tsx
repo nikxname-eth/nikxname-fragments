@@ -11,6 +11,7 @@ import { ArrangeWall, paperStyle, WALL_PAPERS, type KeptWallDraft } from '../com
 import { CatalogueBook } from '../components/CatalogueBook';
 import { LookBook } from '../components/LookBook';
 import { LookingPair } from '../components/LookingPair';
+import { QrFrame } from '../components/QrFrame';
 import { CanvasLook } from '../components/CanvasLook';
 import { catalogueThumbUrl, observeStillUrl } from '../lib/mediaUrl';
 import {
@@ -62,6 +63,160 @@ function gardenShareUrl(address: string, slug = '') {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://explore.nikxart.xyz';
   if (slug) return `${origin}/garden/${slug}`;
   return `${origin}/garden/${address.toLowerCase()}`;
+}
+
+type GardenInstallEvent = Event & { prompt: () => Promise<void> };
+
+type CarryMode = 'qr' | 'android' | 'ios' | 'wallet-android' | 'wallet-ios' | 'menu';
+
+function isStandaloneNow(): boolean {
+  try {
+    const nav = navigator as Navigator & { standalone?: boolean };
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.matchMedia('(display-mode: fullscreen)').matches ||
+      nav.standalone === true
+    );
+  } catch {
+    return false;
+  }
+}
+
+function readAppHome(): string | null {
+  try {
+    const value = localStorage.getItem('ex-garden-app-home');
+    return value && /^0x[a-f0-9]{40}$/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function readCarryMode(): CarryMode {
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  const mobile = ios || android || /Mobile/i.test(ua);
+  const desktop =
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches && window.innerWidth >= 900;
+  if (desktop) return 'qr';
+  const eth = Boolean((window as unknown as { ethereum?: unknown }).ethereum);
+  if (mobile && eth) return android ? 'wallet-android' : 'wallet-ios';
+  if (ios) return 'ios';
+  if (android) return 'android';
+  return 'menu';
+}
+
+function GardenCarry({
+  g,
+  installEvent,
+  onDismiss,
+}: {
+  g: string;
+  installEvent: GardenInstallEvent | null;
+  onDismiss: () => void;
+}) {
+  const [mode, setMode] = useState<CarryMode | null>(null);
+  const [origin, setOrigin] = useState('');
+
+  useEffect(() => {
+    const read = () => setMode(readCarryMode());
+    read();
+    setOrigin(window.location.origin);
+    const mq = window.matchMedia('(hover: hover) and (pointer: fine)');
+    mq.addEventListener('change', read);
+    window.addEventListener('resize', read);
+    return () => {
+      mq.removeEventListener('change', read);
+      window.removeEventListener('resize', read);
+    };
+  }, []);
+
+  if (!mode || !origin) return null;
+
+  const hit = {
+    minHeight: 44,
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  } as const;
+  const menuLine =
+    'Keep it on your home screen.. open your browser menu, then Install app or Add to Home screen.';
+
+  return (
+    <div className="ex-garden-carry">
+      <p className="ex-garden-share-kicker">Carry your Garden with you</p>
+      {mode === 'qr' ? (
+        <>
+          <p className="ex-garden-share-lead">
+            Scan with your phone.. your Garden opens there, ready to keep on your home screen.
+          </p>
+          <QrFrame text={`${origin}/garden/${g}?app=1`} size={148} label="Garden on your home screen" />
+        </>
+      ) : null}
+      {mode === 'wallet-android' ? (
+        <a
+          className="ex-garden-share-copy"
+          style={hit}
+          href={`intent://explore.nikxart.xyz/garden/${g}?app=1#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(`https://explore.nikxart.xyz/garden/${g}?app=1`)};end`}
+        >
+          Open in Chrome to keep it
+        </a>
+      ) : null}
+      {mode === 'wallet-ios' ? (
+        <p className="ex-garden-share-note" style={{ minHeight: 44 }}>
+          Open your Garden in Safari to keep it on your home screen.
+        </p>
+      ) : null}
+      {mode === 'ios' ? (
+        <p className="ex-garden-share-note" style={{ minHeight: 44 }}>
+          Keep it on your home screen.. tap Share, then Add to Home Screen.
+        </p>
+      ) : null}
+      {mode === 'android' ? (
+        <div style={{ display: 'grid' }}>
+          <p
+            className="ex-garden-share-note"
+            aria-hidden={installEvent ? true : undefined}
+            style={{ gridArea: '1 / 1', minHeight: 44, visibility: installEvent ? 'hidden' : 'visible' }}
+          >
+            {menuLine}
+          </p>
+          {installEvent ? (
+            <button
+              type="button"
+              className="ex-garden-share-copy"
+              style={{ ...hit, gridArea: '1 / 1', justifySelf: 'center' }}
+              onClick={() => {
+                try {
+                  void installEvent.prompt();
+                } catch {
+                  /* quiet */
+                }
+              }}
+            >
+              Keep on home screen
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {mode === 'menu' ? (
+        <p className="ex-garden-share-note" style={{ minHeight: 44 }}>
+          {menuLine}
+        </p>
+      ) : null}
+      <a
+        className="ex-garden-share-note"
+        href="#carry"
+        style={hit}
+        onClick={(event) => {
+          event.preventDefault();
+          onDismiss();
+        }}
+      >
+        not now
+      </a>
+    </div>
+  );
 }
 
 function wallWorks(wall: GardenWall, catalog: ExploreWork[]): ExploreWork[] | null {
@@ -352,6 +507,11 @@ export default function GardenPage() {
   const [gardenName, setGardenName] = useState('');
   const [gardenLink, setGardenLink] = useState('');
   const [keptNote, setKeptNote] = useState('');
+  const [appMode, setAppMode] = useState(false);
+  const [uiReady, setUiReady] = useState(false);
+  const [installEvent, setInstallEvent] = useState<GardenInstallEvent | null>(null);
+  const [appInstalled, setAppInstalled] = useState(false);
+  const [carryState, setCarryState] = useState<{ g: string; off: boolean; visit: boolean } | null>(null);
   const nameEpoch = useRef(0);
   const [nameOpen, setNameOpen] = useState(false);
   const [homeId, setHomeId] = useState<string | null>(null);
@@ -424,11 +584,17 @@ export default function GardenPage() {
     if (slug) {
       setStatus('loading');
       setNote('Walking the beds…');
+      const savedHome = isStandaloneNow() ? readAppHome() : null;
       void fetch(`/api/garden-name?slug=${encodeURIComponent(slug)}`)
         .then((res) => res.json())
         .then((data: { ok?: boolean; wallet?: string; name?: string; slug?: string }) => {
           const owner = data.wallet?.toLowerCase();
-          if (!data.ok || !owner) {
+          if (!data.ok || !owner || (savedHome && savedHome !== owner)) {
+            if (savedHome) {
+              setViewWallet(savedHome);
+              void loadGarden(savedHome);
+              return;
+            }
             setLinkMiss(true);
             setStatus('error');
             setNote('No garden is kept at this link.');
@@ -440,6 +606,11 @@ export default function GardenPage() {
           void loadGarden(owner);
         })
         .catch(() => {
+          if (savedHome) {
+            setViewWallet(savedHome);
+            void loadGarden(savedHome);
+            return;
+          }
           setLinkMiss(true);
           setStatus('error');
           setNote('No garden is kept at this link.');
@@ -457,6 +628,91 @@ export default function GardenPage() {
       }
     });
   }, [loadGarden]);
+
+  const gardenG = gardenLink.trim().toLowerCase() || (gardenWallet ? gardenWallet.toLowerCase() : '');
+  const ownerHere =
+    !!wallet && !viewOnly && !!gardenWallet && wallet.toLowerCase() === gardenWallet.toLowerCase();
+  const carryForG = carryState && carryState.g === gardenG ? carryState : null;
+  const carryEligible =
+    uiReady && !!gardenG && !!carryForG && !appMode && !carryForG.off && (ownerHere || carryForG.visit);
+
+  useEffect(() => {
+    setAppMode(isStandaloneNow());
+    setUiReady(true);
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallEvent(event as GardenInstallEvent);
+    };
+    const onInstalled = () => setAppInstalled(true);
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!appMode) return;
+    if (status !== 'ready' && status !== 'empty') return;
+    if (!gardenWallet) return;
+    try {
+      localStorage.setItem('ex-garden-app-home', gardenWallet.toLowerCase());
+    } catch {
+      /* storage blocked */
+    }
+  }, [appMode, status, gardenWallet]);
+
+  useEffect(() => {
+    if (!uiReady || !gardenG) return;
+    let off = false;
+    let visit = false;
+    try {
+      off = localStorage.getItem(`ex-garden-carry-dismissed:${gardenG}`) === '1';
+    } catch {
+      off = false;
+    }
+    try {
+      const queried = new URLSearchParams(window.location.search).get('app') === '1';
+      if (queried) sessionStorage.setItem(`ex-garden-app-visit:${gardenG}`, '1');
+      visit = queried || sessionStorage.getItem(`ex-garden-app-visit:${gardenG}`) === '1';
+    } catch {
+      visit = new URLSearchParams(window.location.search).get('app') === '1';
+    }
+    setCarryState({ g: gardenG, off, visit });
+  }, [uiReady, gardenG]);
+
+  useEffect(() => {
+    if (!carryEligible) return;
+    if (!('serviceWorker' in navigator)) return;
+    let gone = false;
+    const register = () => {
+      if (gone) return;
+      try {
+        void navigator.serviceWorker
+          .register('/garden-sw.js', { scope: '/garden/', updateViaCache: 'none' })
+          .catch(() => {});
+      } catch {
+        /* quiet */
+      }
+    };
+    if (document.readyState === 'complete') register();
+    else window.addEventListener('load', register);
+    return () => {
+      gone = true;
+      window.removeEventListener('load', register);
+    };
+  }, [carryEligible]);
+
+  const dismissCarry = () => {
+    if (!gardenG) return;
+    setCarryState({ g: gardenG, off: true, visit: carryForG?.visit ?? false });
+    try {
+      localStorage.setItem(`ex-garden-carry-dismissed:${gardenG}`, '1');
+    } catch {
+      /* storage blocked */
+    }
+  };
 
   const revealedGarden = useRef(false);
   useEffect(() => {
@@ -962,6 +1218,13 @@ export default function GardenPage() {
           key="description"
         />
         <meta name="robots" content={viewOnly ? 'noindex,nofollow' : 'index,follow'} />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="apple-mobile-web-app-title" content="Garden" />
+        {carryEligible && gardenG ? (
+          <link rel="manifest" href={`/api/garden-manifest?g=${encodeURIComponent(gardenG)}`} />
+        ) : null}
         <link rel="canonical" href="https://explore.nikxart.xyz/garden" />
         <meta property="og:title" content="The Garden · Nikxname" key="og-title" />
         <meta
@@ -1503,6 +1766,9 @@ export default function GardenPage() {
 
         {gardenWallet && inGarden ? (
           <div className="ex-garden-share">
+            {carryEligible && !appInstalled ? (
+              <GardenCarry g={gardenG} installEvent={installEvent} onDismiss={dismissCarry} />
+            ) : null}
             <p className="ex-garden-share-kicker">
               {viewOnly ? 'This garden’s looking link' : 'Your looking link'}
             </p>
@@ -1527,9 +1793,11 @@ export default function GardenPage() {
             </div>
             {!viewOnly && keptNote ? <p className="ex-garden-share-note">{keptNote}</p> : null}
             {viewOnly ? (
-              <p className="ex-garden-share-note">
-                This is yours? <a href="/garden">Enter with wallet</a> to hang.
-              </p>
+              appMode ? null : (
+                <p className="ex-garden-share-note">
+                  This is yours? <a href="/garden">Enter with wallet</a> to hang.
+                </p>
+              )
             ) : (
               <LookingPair wallet={gardenWallet} />
             )}

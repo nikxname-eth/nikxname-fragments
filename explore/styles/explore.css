@@ -6787,3 +6787,8 @@ html.rd-dark .bo .ex-footer-copy,html.rd-dark .bo .ex-footer-links a{color:var(-
 @media (min-width:721px){
   .ex-footer-links .ex-collectors-tab::after{height:44px}
 }
+
+@media (display-mode: standalone){.ex-garden:not(.is-looking) .ex-nav{padding-top:env(safe-area-inset-top);height:calc(var(--nav-h) + env(safe-area-inset-top));min-height:calc(var(--nav-h) + env(safe-area-inset-top))}}
+@media (display-mode: standalone) and (min-width:761px){.ex-garden.is-looking .ex-nav{padding-top:env(safe-area-inset-top);height:calc(var(--nav-h) + env(safe-area-inset-top));min-height:calc(var(--nav-h) + env(safe-area-inset-top))}}
+.ex-garden-carry{margin-top:14px}
+.ex-garden-carry .ex-qr{margin-top:12px}
