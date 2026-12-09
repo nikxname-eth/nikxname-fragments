@@ -76,6 +76,21 @@ function fmtWhen(unix: number) {
   return new Date(unix * 1000).toLocaleString();
 }
 
+function listingStillLive(listing: { endTime: number } | null | undefined, now: number) {
+  return Boolean(listing && !(listing.endTime < now));
+}
+
+export function deskListingClause(
+  listing: { priceEth: string; startTime: number; endTime: number } | null,
+  now: number,
+  fmt: (unix: number) => string,
+): string {
+  if (!listing) return ' · not listed';
+  if (listing.endTime < now) return ` · Expired · was ${listing.priceEth} ETH · ended ${fmt(listing.endTime)}`;
+  if (listing.startTime > now + 30) return ` · buy now ${listing.priceEth} ETH · opens ${fmt(listing.startTime)}`;
+  return ` · buy now ${listing.priceEth} ETH · until ${fmt(listing.endTime)}`;
+}
+
 function listFailure(raw: string): string {
   const known: Record<string, string> = {
     unauthorized: 'The studio signature was not accepted. Reconnect the studio wallet and list again.',
@@ -274,7 +289,7 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
       setResolveNote('That quantity is not in the studio.');
       return;
     }
-    if (piece.listing) {
+    if (listingStillLive(piece.listing, Math.floor(Date.now() / 1000))) {
       setResolveNote('Cancel the listing before a transfer.');
       return;
     }
@@ -325,7 +340,7 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
     setOutcome({ id, tone, text, retry });
   };
 
-  const list = async (w: DeskWork, override?: Partial<Draft>) => {
+  const list = async (w: DeskWork, override?: Partial<Draft>, relistQty?: bigint | null) => {
     if (readOnly) {
       report(w.id, 'fail', 'Listings sign from the studio wallet.', 'list');
       return;
@@ -340,8 +355,12 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
       report(w.id, 'fail', 'Set a buy-now price in ETH.', 'list');
       return;
     }
+    const relisting = relistQty !== undefined;
+    const storedQty = typeof relistQty === 'bigint' && relistQty > 0n ? relistQty : null;
+    const quantity = storedQty ?? 1n;
+    const qtyLine = relisting && !storedQty ? 'The stored quantity could not be read. Listing one. ' : '';
     setBusy(w.id);
-    report(w.id, 'pending', `Signing the buy-now for ${w.title}…`);
+    report(w.id, 'pending', `${qtyLine}Signing the buy-now for ${w.title}…`);
     try {
       const accounts = (await ethereum.request({ method: 'eth_requestAccounts' })) as string[];
       const selected = accounts?.[0]?.toLowerCase();
@@ -360,7 +379,7 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
       if (!approved) {
         report(w.id, 'pending', 'Approve the conduit for this collection, once, in your wallet…');
         await sendTx(ethereum, ARTIST_MINT_WALLET, w.contract, approveConduitCalldata());
-        report(w.id, 'pending', `Signing the buy-now for ${w.title}…`);
+        report(w.id, 'pending', `${qtyLine}Signing the buy-now for ${w.title}…`);
       }
       const counter = await getCounter(w.chain, ARTIST_MINT_WALLET);
       const start = whenUnix(d.goLive);
@@ -371,7 +390,7 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
         contract: w.contract,
         tokenId: BigInt(w.tokenId),
         standard: w.standard,
-        quantity: 1n,
+        quantity,
         priceWei,
         counter,
         startTime: start,
@@ -435,7 +454,7 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
         'ok',
         scheduled
           ? `Scheduled ${w.title} at ${d.price.trim()} ETH. Opens ${fmtWhen(saved.startTime)}. ${opened}`
-          : `Listed ${w.title} at ${d.price.trim()} ETH. ${opened}`,
+          : `${qtyLine}${relisting ? 'Relisted' : 'Listed'} ${w.title} at ${d.price.trim()} ETH. ${opened}`,
       );
       try {
         await load(true);
@@ -449,6 +468,26 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
     } finally {
       setBusy('');
     }
+  };
+
+  const relist = async (w: DeskWork) => {
+    let relistQty: bigint | null = null;
+    try {
+      const detail = (await fetch(`/api/market/orders?work=${encodeURIComponent(w.id)}`, {
+        headers: atelierAuthHeaders(wallet, signature),
+        cache: 'no-store',
+      }).then((r) => r.json())) as { listing?: { parameters?: unknown } };
+      const parameters = parseComponents(detail.listing?.parameters);
+      const amount = parameters.offer[0]?.startAmount;
+      if (typeof amount === 'bigint' && amount > 0n) relistQty = amount;
+    } catch {
+      relistQty = null;
+    }
+    const shown = drafts[w.id];
+    const price = shown ? shown.price : w.listing?.priceEth || '';
+    const days = shown?.days || '30';
+    if (!shown) setDraft(w.id, { price, days, goLive: '' });
+    await list(w, { price, days, goLive: '' }, relistQty);
   };
 
   const maxLiveFor = (familyId: string) => {
@@ -477,9 +516,14 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
   const listRemaining = async (familyId: string) => {
     const fam = listingFamily(works.find((w) => listingFamily(w.title).id === familyId)?.title || '');
     const d = draftOf(`fam-${familyId}`);
-    const members = works.filter((w) => listingFamily(w.title).id === familyId && !w.listing);
+    const now = Math.floor(Date.now() / 1000);
+    const members = works.filter(
+      (w) => listingFamily(w.title).id === familyId && !listingStillLive(w.listing, now),
+    );
     const cap = maxLiveFor(familyId);
-    const live = works.filter((w) => listingFamily(w.title).id === familyId && w.listing).length;
+    const live = works.filter(
+      (w) => listingFamily(w.title).id === familyId && listingStillLive(w.listing, now),
+    ).length;
     const room = cap > 0 ? Math.max(0, cap - live) : members.length;
     const batch = members.slice(0, Math.max(1, room));
     if (!d.price.trim()) {
@@ -748,8 +792,9 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
           .filter(([, list]) => list.length > 1)
           .map(([id, list]) => {
             const label = list[0].family?.label || listingFamily(list[0].title).label;
-            const listed = list.filter((w) => w.listing).length;
-            const open = list.filter((w) => !w.listing).length;
+            const nowFam = Math.floor(Date.now() / 1000);
+            const listed = list.filter((w) => listingStillLive(w.listing, nowFam)).length;
+            const open = list.length - listed;
             const d = draftOf(`fam-${id}`);
             const cap = maxLiveFor(id);
             return (
@@ -792,6 +837,12 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
                       <option value="7">7 days</option>
                       <option value="14">14 days</option>
                       <option value="30">30 days</option>
+                      <option value="45">45 days</option>
+                      <option value="60">60 days</option>
+                      <option value="90">90 days</option>
+                      <option value="120">120 days</option>
+                      <option value="150">150 days</option>
+                      <option value="180">180 days</option>
                     </select>
                   </label>
                   <label>
@@ -837,7 +888,8 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
         {groupDeskWorks(visibleWorks).map((w) => {
           const d = draftOf(w.id);
           const now = Math.floor(Date.now() / 1000);
-          const scheduled = Boolean(w.listing && w.listing.startTime > now + 30);
+          const liveListing = listingStillLive(w.listing, now);
+          const expired = Boolean(w.listing) && !liveListing;
           const offersOpen = Boolean(
             w.window && now >= w.window.startTime && now <= w.window.endTime,
           );
@@ -852,18 +904,76 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
                   </h3>
                   <p>
                     {w.chain} · {w.standard}
-                    {w.listing
-                      ? scheduled
-                        ? ` · buy now ${w.listing.priceEth} ETH · opens ${fmtWhen(w.listing.startTime)}`
-                        : ` · buy now ${w.listing.priceEth} ETH · until ${fmtWhen(w.listing.endTime)}`
-                      : ' · not listed'}
+                    {deskListingClause(w.listing, now, fmtWhen)}
                     {offersOpen ? ` · offers until ${fmtWhen(w.window!.endTime)}` : ''}
                     {w.offerCount ? ` · ${w.offerCount} offer${w.offerCount === 1 ? '' : 's'}` : ''}
                     {w.bestOfferWei ? ` · best ${formatEther(BigInt(w.bestOfferWei))} WETH` : ''}
                   </p>
                 </div>
               </header>
-              {w.listing ? (
+              {expired && w.listing ? (
+                <>
+                  <div className="ex-desk-form">
+                    <label>
+                      Buy now (ETH)
+                      <input
+                        inputMode="decimal"
+                        placeholder="0.008"
+                        value={drafts[w.id] ? d.price : w.listing.priceEth}
+                        disabled={readOnly}
+                        onChange={(e) => setDraft(w.id, { price: e.target.value })}
+                      />
+                    </label>
+                    <label>
+                      Duration
+                      <select
+                        value={d.days}
+                        disabled={readOnly}
+                        style={{ minHeight: 44 }}
+                        onChange={(e) =>
+                          setDraft(w.id, {
+                            days: e.target.value,
+                            price: drafts[w.id] ? d.price : w.listing ? w.listing.priceEth : '',
+                          })
+                        }
+                      >
+                        <option value="3">3 days</option>
+                        <option value="7">7 days</option>
+                        <option value="14">14 days</option>
+                        <option value="30">30 days</option>
+                        <option value="45">45 days</option>
+                        <option value="60">60 days</option>
+                        <option value="90">90 days</option>
+                        <option value="120">120 days</option>
+                        <option value="150">150 days</option>
+                        <option value="180">180 days</option>
+                      </select>
+                    </label>
+                    <div className="ex-desk-actions">
+                      <button
+                        type="button"
+                        disabled={readOnly || busy === w.id}
+                        style={{ minHeight: 44 }}
+                        onClick={() => void relist(w)}
+                      >
+                        {busy === w.id ? '…' : 'Relist'}
+                      </button>
+                      {w.offerCount ? (
+                        <button
+                          type="button"
+                          disabled={readOnly || busy === w.id}
+                          onClick={() => void acceptBest(w)}
+                        >
+                          Accept best offer
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                  <p className="ex-desk-hint">
+                    Signs a new listing with the same piece and price. No gas for the signature.
+                  </p>
+                </>
+              ) : w.listing ? (
                 <div className="ex-desk-actions">
                   <button type="button" disabled={readOnly || busy === w.id} onClick={() => void cancel(w)}>
                     {busy === w.id ? '…' : 'Cancel listing'}
@@ -920,6 +1030,12 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
                       <option value="7">7 days</option>
                       <option value="14">14 days</option>
                       <option value="30">30 days</option>
+                      <option value="45">45 days</option>
+                      <option value="60">60 days</option>
+                      <option value="90">90 days</option>
+                      <option value="120">120 days</option>
+                      <option value="150">150 days</option>
+                      <option value="180">180 days</option>
                     </select>
                   </label>
                   <div className="ex-desk-actions">
@@ -965,7 +1081,9 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
                     <button
                       type="button"
                       disabled={busy === w.id}
-                      onClick={() => void (outcome.retry === 'offers' ? openOffers(w) : list(w))}
+                      onClick={() =>
+                        void (outcome.retry === 'offers' ? openOffers(w) : expired ? relist(w) : list(w))
+                      }
                     >
                       {busy === w.id ? '…' : 'Retry'}
                     </button>
@@ -1054,10 +1172,10 @@ export function AtelierDesk({ wallet, signature, readOnly }: Props) {
                   </div>
                 ) : (
                   <div className="ex-desk-actions">
-                    <button type="button" disabled={Boolean(w.listing)} onClick={() => openSend(w)}>
+                    <button type="button" disabled={liveListing} onClick={() => openSend(w)}>
                       Transfer
                     </button>
-                    {w.listing ? <p className="ex-desk-hint">Cancel the listing before a transfer.</p> : null}
+                    {liveListing ? <p className="ex-desk-hint">Cancel the listing before a transfer.</p> : null}
                   </div>
                 )
               ) : null}

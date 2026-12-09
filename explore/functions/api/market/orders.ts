@@ -143,6 +143,15 @@ export const onRequestPost = async (context: { request: Request; env: Env }) => 
   }
 };
 
+function orderEndPast(parameters: unknown, nowSec: number): boolean {
+  try {
+    const end = Number(parseComponents(parameters).endTime);
+    return Number.isFinite(end) && end < nowSec;
+  } catch {
+    return false;
+  }
+}
+
 async function postOrder(context: { request: Request; env: Env }) {
   const kv = context.env.GARDEN_EGG;
   if (!kv) return json({ ok: false, error: 'unavailable' }, 503);
@@ -237,18 +246,26 @@ async function postOrder(context: { request: Request; env: Env }) {
   const workId = `${col.seriesId}-${nft.tokenId.toString()}`;
   const index = await readIndex(kv);
   if (kind === 'listing') {
+    const nowSec = Math.floor(Date.now() / 1000);
     const existing = index.listings.find((r) => r.workId === workId);
     if (existing) {
       const cur = await readOrder(kv, existing.orderHash);
-      if (cur?.status === 'active') return json({ ok: false, error: 'already_listed' }, 409);
+      if (cur?.status === 'active' && !orderEndPast(cur.parameters, nowSec)) {
+        return json({ ok: false, error: 'already_listed' }, 409);
+      }
     }
     const family = listingFamily(String(body.title || workId));
     const policy = (index.policies || []).find((p) => p.familyId === family.id);
     const maxLive = policy?.maxLive ?? (family.id.startsWith('will-it-panel-') ? 1 : 0);
     if (maxLive > 0) {
-      const live = index.listings.filter(
+      const refs = index.listings.filter(
         (r) => r.familyId === family.id || listingFamily(r.title || '').id === family.id,
-      ).length;
+      );
+      let live = refs.length;
+      for (const ref of refs) {
+        const o = await readOrder(kv, ref.orderHash);
+        if (o && orderEndPast(o.parameters, nowSec)) live -= 1;
+      }
       if (live >= maxLive) {
         return json(
           {
