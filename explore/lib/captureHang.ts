@@ -1,4 +1,5 @@
 import {
+  AudioBufferSink,
   AudioBufferSource,
   BufferTarget,
   CanvasSink,
@@ -851,6 +852,7 @@ function readableUrl(url: string): string {
 
 type Reel = {
   sink: CanvasSink;
+  input: Input;
   duration: number;
   fps: number;
   dispose: () => void;
@@ -876,6 +878,7 @@ async function openReel(url: string): Promise<Reel | null> {
     const fps = snapFps(stats?.averagePacketRate ?? 0) || 24;
     return {
       sink: new CanvasSink(track, { poolSize: 2, alpha: false }),
+      input,
       duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
       fps,
       dispose: () => input.dispose(),
@@ -991,6 +994,52 @@ function silentStereo(seconds: number): AudioBuffer {
   return buffer;
 }
 
+function audible(buffer: AudioBuffer): boolean {
+  for (let c = 0; c < buffer.numberOfChannels; c++) {
+    const data = buffer.getChannelData(c);
+    for (let i = 0; i < data.length; i += 48) {
+      if (data[i] > 0.0008 || data[i] < -0.0008) return true;
+    }
+  }
+  return false;
+}
+
+function joinStereo(parts: AudioBuffer[]): AudioBuffer | null {
+  const usable = parts.filter((part) => part.length > 0);
+  if (!usable.length) return null;
+  const rate = usable[0].sampleRate;
+  if (usable.some((part) => part.sampleRate !== rate)) return null;
+  const length = usable.reduce((n, part) => n + part.length, 0);
+  const joined = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: rate });
+  let offset = 0;
+  for (const part of usable) {
+    const left = part.getChannelData(0);
+    const right = part.numberOfChannels > 1 ? part.getChannelData(1) : left;
+    joined.getChannelData(0).set(left, offset);
+    joined.getChannelData(1).set(right, offset);
+    offset += part.length;
+  }
+  return audible(joined) ? joined : null;
+}
+
+/** Trim or loop one decoded track so it lasts exactly `seconds`. */
+function stereoSpan(source: AudioBuffer, seconds: number): AudioBuffer {
+  const rate = source.sampleRate;
+  const frames = Math.max(1, Math.round(rate * seconds));
+  const out = new AudioBuffer({ length: frames, numberOfChannels: 2, sampleRate: rate });
+  const left = source.getChannelData(0);
+  const right = source.numberOfChannels > 1 ? source.getChannelData(1) : left;
+  const n = source.length;
+  const a = out.getChannelData(0);
+  const b = out.getChannelData(1);
+  for (let i = 0; i < frames; i++) {
+    const j = i % n;
+    a[i] = left[j];
+    b[i] = right[j];
+  }
+  return out;
+}
+
 function floorEven(n: number): number {
   return Math.max(2, Math.floor(n / 2) * 2);
 }
@@ -1060,6 +1109,31 @@ async function motionFeedFor(piece: HangCapturePiece): Promise<MotionFeed> {
   }
   const still = await stillSource(piece);
   return { still, reel: null, gif: null, cleanup: () => {} };
+}
+
+/** Blossom's own track, once, fitted to the reel. Null falls back to silence. */
+async function blossomHangAudio(
+  pieces: HangCapturePiece[],
+  feeds: MotionFeed[],
+  seconds: number,
+): Promise<AudioBuffer | null> {
+  const index = pieces.findIndex((piece) => piece.work.id === 'blossom-canvas-animated');
+  const input = index >= 0 ? feeds[index]?.reel?.input : undefined;
+  if (!input) return null;
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    if (!track || !(await track.canDecode())) return null;
+    const sink = new AudioBufferSink(track);
+    const parts: AudioBuffer[] = [];
+    for await (const wrapped of sink.buffers()) {
+      if (wrapped?.buffer?.length) parts.push(wrapped.buffer);
+    }
+    const decoded = joinStereo(parts);
+    if (!decoded) return null;
+    return stereoSpan(decoded, seconds);
+  } catch {
+    return null;
+  }
 }
 
 async function captureHangVideo(opts: {
@@ -1182,9 +1256,20 @@ async function captureHangVideo(opts: {
     artist: 'nikxart',
   });
 
+  let audio = silentStereo(duration);
+  const voiced = await blossomHangAudio(pieces, feeds, duration);
+  if (voiced) {
+    const voicedOk = await canEncodeAudio('aac', {
+      numberOfChannels: 2,
+      sampleRate: voiced.sampleRate,
+      quality: audioQ,
+    });
+    if (voicedOk) audio = voiced;
+  }
+
   try {
     await output.start();
-    await audioSource.add(silentStereo(duration));
+    await audioSource.add(audio);
 
     const readers = feeds.map((f, idx) => {
       if (!f.reel || freeze[idx]) return null;

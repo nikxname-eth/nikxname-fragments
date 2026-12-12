@@ -4,7 +4,7 @@
  */
 
 import { ARTIST_MINT_WALLET } from '../../lib/collectors';
-import { NIKX_CONTRACTS, findNikxContract } from '../../lib/contracts';
+import { findNikxContract } from '../../lib/contracts';
 import { KEYS, readFlags, readIndex, readOrder } from '../../lib/marketKv';
 import { parseComponents } from '../../lib/seaport/codec';
 import { assertListing } from '../../lib/seaport/validate';
@@ -63,6 +63,7 @@ type SourceDiag = {
   auth?: 'key' | 'none' | 'failed';
   dropped?: Dropped;
   snapshotNewestEndTime?: string | null;
+  requests?: { name: string; method: 'GET'; status: number }[];
 };
 
 function emptyDiag(configured = false): SourceDiag {
@@ -199,7 +200,6 @@ export const onRequestGet = async (context: { env: Env; request: Request }) => {
   await Promise.all([
     osKey ? fromOpenSeaMaker(osKey, map, openseaDiag) : Promise.resolve(),
     osKey ? fromOpenSeaCollections(osKey, map, openseaDiag) : Promise.resolve(),
-    osKey ? fromOpenSeaContracts(osKey, map, openseaDiag) : Promise.resolve(),
     rasterKey ? fromRaster(rasterKey, map, rasterDiag) : Promise.resolve(),
   ]);
   await fromSite(kv, map, exploreDiag);
@@ -328,12 +328,18 @@ async function fromSite(
   if (diag) diag.snapshotNewestEndTime = newestEnd > 0 ? new Date(newestEnd * 1000).toISOString() : null;
 }
 
-async function osGet(url: string, key: string, diag?: SourceDiag): Promise<unknown> {
+async function osGet(
+  url: string,
+  key: string,
+  diag: SourceDiag | undefined,
+  name: string,
+): Promise<unknown> {
   if (diag) diag.attempted = true;
   const res = await fetch(url, {
     headers: { accept: 'application/json', 'x-api-key': key },
   });
   noteStatus(diag, res.status);
+  if (diag) (diag.requests ??= []).push({ name, method: 'GET', status: res.status });
   if (!res.ok) {
     if (diag && !diag.errorName) diag.errorName = 'HttpError';
     return null;
@@ -407,11 +413,12 @@ function rowFromOrder(order: OsOrder & {
 async function fromOpenSeaMaker(key: string, map: Map<string, MarcheListing>, diag?: SourceDiag) {
   for (const chain of ['ethereum', 'base'] as const) {
     const body = (await osGet(
-      `https://api.opensea.io/api/v2/orders/${chain}/seaport/listings?maker=${ARTIST_MINT_WALLET}&limit=50`,
+      `https://api.opensea.io/api/v2/account/${ARTIST_MINT_WALLET}/listings?limit=50&chains=${chain}`,
       key,
       diag,
-    )) as { orders?: OsOrder[] } | null;
-    for (const order of body?.orders || []) {
+      'listings-by-account',
+    )) as { listings?: OsOrder[] } | null;
+    for (const order of body?.listings || []) {
       if (diag) diag.rawCount += 1;
       const row = rowFromOrder(order, chain);
       if (row) {
@@ -422,27 +429,6 @@ async function fromOpenSeaMaker(key: string, map: Map<string, MarcheListing>, di
   }
 }
 
-async function fromOpenSeaContracts(key: string, map: Map<string, MarcheListing>, diag?: SourceDiag) {
-  await Promise.all(
-    NIKX_CONTRACTS.map(async (col) => {
-      const chain = col.chain === 'base' ? 'base' : 'ethereum';
-      const body = (await osGet(
-        `https://api.opensea.io/api/v2/orders/${chain}/seaport/listings?asset_contract_address=${col.address}&limit=50&order_by=created_date`,
-        key,
-        diag,
-      )) as { orders?: OsOrder[] } | null;
-      for (const order of body?.orders || []) {
-        if (diag) diag.rawCount += 1;
-        const row = rowFromOrder(order, chain);
-        if (row) {
-          upsert(map, row);
-          if (diag) diag.mappedCount += 1;
-        }
-      }
-    }),
-  );
-}
-
 async function fromOpenSeaCollections(key: string, map: Map<string, MarcheListing>, diag?: SourceDiag) {
   await Promise.all(
     OS_SLUGS.map(async ({ slug, chain }) => {
@@ -451,7 +437,7 @@ async function fromOpenSeaCollections(key: string, map: Map<string, MarcheListin
         const url =
           `https://api.opensea.io/api/v2/listings/collection/${slug}/all?limit=50` +
           (next ? `&next=${encodeURIComponent(next)}` : '');
-        const listed = (await osGet(url, key, diag)) as {
+        const listed = (await osGet(url, key, diag, 'listings-by-collection')) as {
           listings?: OsOrder[];
           next?: string;
         } | null;
@@ -465,19 +451,6 @@ async function fromOpenSeaCollections(key: string, map: Map<string, MarcheListin
         }
         next = listed?.next;
         if (!next) break;
-      }
-      const bySlug = (await osGet(
-        `https://api.opensea.io/api/v2/orders/${chain}/seaport/listings?collection_slug=${slug}&limit=50`,
-        key,
-        diag,
-      )) as { orders?: OsOrder[] } | null;
-      for (const order of bySlug?.orders || []) {
-        if (diag) diag.rawCount += 1;
-        const row = rowFromOrder(order, chain);
-        if (row) {
-          upsert(map, row);
-          if (diag) diag.mappedCount += 1;
-        }
       }
     }),
   );

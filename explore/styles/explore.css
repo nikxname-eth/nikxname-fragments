@@ -3767,7 +3767,7 @@ button.ex-garden-fly{pointer-events:auto}
   background:none;border:none;color:var(--silver);opacity:0.45;cursor:pointer;font-size:13px;
 }
 .ex-atelier-remove:hover{opacity:1;color:var(--cream)}
-.ex-atelier-tabs{display:flex;gap:8px;margin-bottom:18px}
+.ex-atelier-tabs{display:flex;flex-wrap:wrap;column-gap:8px;row-gap:8px;margin-bottom:18px}
 .ex-atelier-tab{
   font-family:var(--font);font-style:italic;letter-spacing:0.14em;text-transform:uppercase;
   font-size:15px;padding:7px 14px;border-radius:999px;cursor:pointer;
@@ -3775,6 +3775,10 @@ button.ex-garden-fly{pointer-events:auto}
 }
 .ex-atelier-tab.is-on{color:var(--rose-gold);border-color:rgba(196,164,132,0.45);opacity:1}
 .ex-desk .ex-share-filters{justify-content:flex-start;margin:0 0 18px}
+@media (max-width:720px){
+  .ex-atelier-tabs .ex-atelier-tab{min-height:44px;display:inline-flex;align-items:center}
+  .ex-desk .ex-share-filters button{min-height:44px}
+}
 .ex-desk-lead{font-style:italic;max-width:52ch;margin:0 0 18px;opacity:0.8;font-size:16px}
 .ex-desk-flags{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 18px}
 .ex-desk-flags label{font-style:italic;font-size:16px;display:flex;align-items:center;gap:8px;cursor:pointer}
