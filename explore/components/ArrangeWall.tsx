@@ -9,7 +9,7 @@ import {
   mediaTiersFor,
   type MediaTierId,
 } from '../lib/mediaUrl';
-import { captureHang, deliverHangFile, deliverPhoneFiles, downloadPreparedFile, hangSaveIsPhone, stagePhoneVideo, type HangFile } from '../lib/captureHang';
+import { captureHang, deliverHangFile, deliverPhoneFiles, downloadPreparedFile, hangSaveIsPhone, stagePhoneVideo, type HangFile, type HangLight } from '../lib/captureHang';
 import { isUploadWork, useDeviceUploads } from '../lib/fieldUploads';
 import { hangFor } from '../lib/hang';
 import { largestRowSum, layoutFor, readWallLayouts, writeWallLayout } from '../lib/hang-layouts';
@@ -28,16 +28,18 @@ type WallPaper = {
   src?: string;
   fill?: string;
   hex: string;
+  chip?: string;
   pale: boolean;
 };
 
 export const WALL_PAPERS: WallPaper[] = [
-  { id: 'linen', name: 'Linen', src: '/garden/walls/linen.webp', hex: '#e6ded0', pale: true },
-  { id: 'plaster', name: 'Plaster', src: '/garden/walls/plaster.webp', hex: '#d2ccc2', pale: true },
-  { id: 'clay', name: 'Clay wash', src: '/garden/walls/clay.webp', hex: '#c4b09a', pale: true },
-  { id: 'slate', name: 'Slate lime', src: '/garden/walls/slate.webp', hex: '#4a4e54', pale: false },
-  { id: 'charcoal', name: 'Charcoal', src: '/garden/walls/charcoal.webp', hex: '#1a1c20', pale: false },
-  { id: 'umber', name: 'Umber', src: '/garden/walls/umber.webp', hex: '#3a342e', pale: false },
+  { id: 'linen', name: 'Linen', src: '/garden/walls/linen.webp', hex: '#e6ded0', chip: '#e1dacd', pale: true },
+  { id: 'plaster', name: 'Plaster', src: '/garden/walls/plaster.webp', hex: '#d2ccc2', chip: '#cfcac2', pale: true },
+  { id: 'clay', name: 'Clay wash', src: '/garden/walls/clay.webp', hex: '#c4b09a', chip: '#c3b19e', pale: true },
+  { id: 'slate', name: 'Slate lime', src: '/garden/walls/slate.webp', hex: '#4a4e54', chip: '#5c5f65', pale: false },
+  { id: 'gallery-green', name: 'Old Master Green', src: '/garden/walls/gallery-green.webp', hex: '#2F3A33', chip: '#2f3a32', pale: false },
+  { id: 'charcoal', name: 'Charcoal', src: '/garden/walls/charcoal.webp', hex: '#1a1c20', chip: '#2d2f33', pale: false },
+  { id: 'umber', name: 'Umber', src: '/garden/walls/umber.webp', hex: '#3a342e', chip: '#4e4843', pale: false },
   {
     id: 'air',
     name: 'Air',
@@ -46,25 +48,11 @@ export const WALL_PAPERS: WallPaper[] = [
     fill: 'linear-gradient(180deg, #f7f5f0 0%, #e7eef6 100%)',
   },
   {
-    id: 'klein',
-    name: 'Klein',
-    hex: '#002fa7',
-    pale: false,
-    fill: 'linear-gradient(165deg, #00124e 0%, #002fa7 46%, #0c1a4a 100%)',
-  },
-  {
     id: 'wine',
     name: 'Wine',
     hex: '#5c102c',
     pale: false,
     fill: 'linear-gradient(165deg, #2a0814 0%, #6e1834 48%, #1a060e 100%)',
-  },
-  {
-    id: 'lacquer',
-    name: 'Lacquer',
-    hex: '#530C12',
-    pale: false,
-    fill: 'linear-gradient(165deg, #2C0609 0%, #6B121B 44%, #170506 100%)',
   },
 ];
 
@@ -99,6 +87,11 @@ export function paperStyle(p: WallPaper): React.CSSProperties {
   };
 }
 
+function chipStyle(p: WallPaper): React.CSSProperties {
+  if (p.chip) return { backgroundColor: p.chip };
+  return paperStyle(p);
+}
+
 const WALLS = [
   '#0e0f12',
   '#16181c',
@@ -106,200 +99,196 @@ const WALLS = [
   '#282c32',
   '#343840',
   '#434850',
-  '#5a6068',
-  '#737980',
-  '#9aa0a6',
-  '#c5c8cc',
+  '#66625e',
+  '#8a8580',
+  '#a09d99',
+  '#c9c7c3',
   '#eeeae4',
 ] as const;
 
-/** 11×11 house-paint card: rows are hue families, columns run light → dark. */
+/** Named wall colours, then the ramp library behind More. */
 const PAINT_CHART: { name: string; hex: string }[][] = [
   [
-    { name: 'All White', hex: '#F3F2ED' },
-    { name: 'Chantilly Lace', hex: '#F2F3EE' },
-    { name: 'Pointing', hex: '#F0EBE0' },
-    { name: 'Wimborne White', hex: '#EFECE3' },
-    { name: 'White Dove', hex: '#EDEAE0' },
-    { name: 'Wevet', hex: '#E8E4DB' },
-    { name: 'Strong White', hex: '#E6E2D8' },
-    { name: 'Slipper Satin', hex: '#E6DED2' },
-    { name: 'Dimity', hex: '#E8DECF' },
-    { name: 'Old White', hex: '#E4DCCE' },
-    { name: 'New White', hex: '#E3D7C3' },
+    { name: 'Night Wall', hex: '#1E2126' },
+    { name: 'Hedge', hex: '#323A34' },
+    { name: 'Topiary', hex: '#444E3C' },
+    { name: 'Deep Water', hex: '#223038' },
+    { name: 'Studio Iron', hex: '#36383C' },
+    { name: 'Walnut', hex: '#463830' },
+    { name: 'Weathered Step', hex: '#867E74' },
+    { name: 'Old Pier', hex: '#6A6058' },
+    { name: 'Smoke', hex: '#646260' },
+    { name: 'Gesso', hex: '#F0EBE0' },
+    { name: 'Studio Wall', hex: '#D4CEC4' },
   ],
   [
-    { name: 'Ammonite', hex: '#DBD6CC' },
-    { name: 'Pale Oak', hex: '#D6D0C2' },
-    { name: 'Shaded White', hex: '#D4CEC4' },
-    { name: 'Cornforth White', hex: '#D2CCC0' },
-    { name: 'Bone', hex: '#D8CCB8' },
-    { name: 'Skimming Stone', hex: '#C8C0B4' },
-    { name: 'Drop Cloth', hex: '#C8BCA8' },
-    { name: 'String', hex: '#D0C09C' },
-    { name: 'Jitney', hex: '#C4B49A' },
-    { name: 'Oxford Stone', hex: '#C8B294' },
-    { name: 'Stony Ground', hex: '#C0B092' },
+    { name: 'Tumbled Glass', hex: '#C8D0C8' },
+    { name: 'Glasshouse', hex: '#C4D0CC' },
+    { name: 'Pool Tile', hex: '#A4B8B2' },
+    { name: 'Open Window', hex: '#9CB8BC' },
+    { name: 'Shallows', hex: '#6AADB8' },
+    { name: 'Ebb Water', hex: '#5A8E98' },
+    { name: 'Pond Water', hex: '#5A847C' },
+    { name: 'Harbour Stone', hex: '#4A7888' },
+    { name: 'Kelp', hex: '#3C6C74' },
+    { name: 'Dusk Pool', hex: '#3E5C64' },
+    { name: 'Conservatory', hex: '#2C5E5C' },
   ],
   [
-    { name: 'Pale Hound', hex: '#E0D2A0' },
-    { name: 'Satin', hex: '#E6C898' },
-    { name: 'Dayroom Yellow', hex: '#E4C85C' },
-    { name: 'Yellow Ground', hex: '#E0B448' },
-    { name: 'Savage Ground', hex: '#C4AE82' },
-    { name: 'Hay', hex: '#C8B060' },
-    { name: 'Sudbury Yellow', hex: '#CC9C38' },
-    { name: 'Babouche', hex: '#D8A428' },
-    { name: 'Citron', hex: '#B8A428' },
-    { name: 'India Yellow', hex: '#B88218' },
-    { name: 'Indian Yellow', hex: '#A07018' },
+    { name: 'Pear Skin', hex: '#C0C4A4' },
+    { name: 'Cut Grass', hex: '#A8B07C' },
+    { name: 'Wall Lichen', hex: '#8E8E64' },
+    { name: 'Herb Bed', hex: '#7A8C54' },
+    { name: 'Climbing Ivy', hex: '#5A7A3C' },
+    { name: 'Laurel', hex: '#4C6840' },
+    { name: 'Cypress Shade', hex: '#4E5C4A' },
+    { name: 'Topiary', hex: '#444E3C' },
+    { name: 'Steeped Leaf', hex: '#4E5824' },
+    { name: 'Hedge', hex: '#323A34' },
   ],
   [
-    { name: 'Tallow', hex: '#E8D0B8' },
-    { name: 'Setting Plaster', hex: '#D6B49E' },
-    { name: 'Pink Ground', hex: '#DDB8A8' },
-    { name: 'Calamine', hex: '#D8B0A8' },
-    { name: 'Dead Salmon', hex: '#C09880' },
-    { name: 'Orangery', hex: '#C47248' },
-    { name: "Charlotte's Locks", hex: '#D45C38' },
-    { name: 'Red Earth', hex: '#C45E46' },
-    { name: 'London Clay', hex: '#725438' },
-    { name: 'Arabica', hex: '#6E4624' },
-    { name: 'Mahogany', hex: '#52281C' },
+    { name: 'Ash', hex: '#BEB4A8' },
+    { name: 'Sandstone', hex: '#B4A090' },
+    { name: 'Dry Reed', hex: '#A89270' },
+    { name: 'Fawn', hex: '#94826C' },
+    { name: 'Tobacco', hex: '#5C4A3A' },
+    { name: 'Bitter Olive', hex: '#52501C' },
+    { name: 'Walnut', hex: '#463830' },
+    { name: 'Cast Shadow', hex: '#423C38' },
+    { name: 'Burnt Timber', hex: '#322A2C' },
+    { name: 'Yew Shade', hex: '#243420' },
+    { name: 'Black Coffee', hex: '#241C18' },
   ],
   [
-    { name: 'Middleton Pink', hex: '#D8B4BA' },
-    { name: "Nancy's Blushes", hex: '#C89094' },
-    { name: 'Rangwali', hex: '#C45468' },
-    { name: 'Cinder Rose', hex: '#A8625C' },
-    { name: 'Incarnadine', hex: '#A02830' },
-    { name: 'Picture Gallery Red', hex: '#9C3E30' },
-    { name: 'Eating Room Red', hex: '#862820' },
-    { name: 'Crimson', hex: '#8E1A32' },
-    { name: 'Preference Red', hex: '#722E36' },
-    { name: 'Cubist Red', hex: '#662820' },
-    { name: 'Deep Crimson', hex: '#4A0C16' },
+    { name: 'Clean Sheet', hex: '#F3F2ED' },
+    { name: 'Page One', hex: '#F2F3EE' },
+    { name: 'Gesso', hex: '#F0EBE0' },
+    { name: 'Pressed Cotton', hex: '#EFECE3' },
+    { name: 'Milk Glass', hex: '#EDEAE0' },
+    { name: 'Chalk Line', hex: '#E8E4DB' },
+    { name: 'Whitewash', hex: '#E6E2D8' },
+    { name: "Tailor's Chalk", hex: '#E6DED2' },
+    { name: 'Cotton Hour', hex: '#E8DECF' },
+    { name: 'Parchment', hex: '#E4DCCE' },
+    { name: 'Morning Hush', hex: '#E3D7C3' },
   ],
   [
-    { name: 'Shell', hex: '#FBF6F4' },
-    { name: 'Blush Red', hex: '#F6D4CE' },
-    { name: 'Coral Dust', hex: '#E8A49C' },
-    { name: 'Rose Lacquer', hex: '#D06868' },
-    { name: 'Carmine', hex: '#902730' },
-    { name: 'Lacquer', hex: '#780F1B' },
-    { name: 'Deep Lacquer', hex: '#630B15' },
-    { name: 'Garnet', hex: '#4E0811' },
-    { name: 'Ruby Night', hex: '#39060C' },
-    { name: 'Oxblood', hex: '#260509' },
-    { name: 'Ember', hex: '#150305' },
+    { name: 'Fossil Dust', hex: '#DBD6CC' },
+    { name: 'Tide Line', hex: '#D6D0C2' },
+    { name: 'Studio Wall', hex: '#D4CEC4' },
+    { name: 'Slaked Chalk', hex: '#D2CCC0' },
+    { name: 'Raw Canvas', hex: '#D8CCB8' },
+    { name: 'Riverbed', hex: '#C8C0B4' },
+    { name: 'Studio Floor', hex: '#C8BCA8' },
+    { name: 'Raffia', hex: '#D0C09C' },
+    { name: 'Hemp', hex: '#C4B49A' },
+    { name: 'Rolled Oats', hex: '#C8B294' },
+    { name: 'Dry Stone', hex: '#C0B092' },
   ],
   [
-    { name: 'Peignoir', hex: '#D8CCD0' },
-    { name: 'Calluna', hex: '#C4B4BC' },
-    { name: 'Crocus', hex: '#A07C90' },
-    { name: 'Brassica', hex: '#8E6A78' },
-    { name: 'Preference Plum', hex: '#5C3048' },
-    { name: 'Brinjal', hex: '#542C40' },
-    { name: 'Pelt', hex: '#4E3C4C' },
-    { name: 'Imperial Purple', hex: '#3C2848' },
-    { name: 'Wine Dark', hex: '#3A2432' },
-    { name: 'Deep Aubergine', hex: '#2C1824' },
-    { name: 'Paean Black', hex: '#24181E' },
+    { name: 'Butter Light', hex: '#E0D2A0' },
+    { name: 'Brass Lamp', hex: '#E6C898' },
+    { name: 'Straw Hat', hex: '#C4AE82' },
+    { name: 'Gilded Hem', hex: '#C8B060' },
   ],
   [
-    { name: 'Blush', hex: '#F8F1F3' },
-    { name: 'Rose Mist', hex: '#F0D5DC' },
-    { name: 'Pale Claret', hex: '#E2A8B8' },
-    { name: 'Rosewood', hex: '#C46A84' },
-    { name: 'Claret', hex: '#9A3054' },
-    { name: 'Wine', hex: '#7A1838' },
-    { name: 'Deep Wine', hex: '#5C102C' },
-    { name: 'Bordeaux', hex: '#420C20' },
-    { name: 'Cellar', hex: '#2E0816' },
-    { name: 'Night Wine', hex: '#1C040E' },
-    { name: 'Vault', hex: '#120308' },
+    { name: 'Candle Wax', hex: '#E8D0B8' },
+    { name: 'Kiln Dust', hex: '#D6B49E' },
+    { name: 'Nude Study', hex: '#DDB8A8' },
+    { name: 'Powder Room', hex: '#D8B0A8' },
+    { name: 'Sun Faded', hex: '#C09880' },
+    { name: 'Potting Shed', hex: '#C45E46' },
+    { name: 'Cask', hex: '#725438' },
+    { name: 'Dark Roast', hex: '#6E4624' },
+    { name: 'Cigar Box', hex: '#52281C' },
   ],
   [
-    { name: 'Borrowed Light', hex: '#D4DCE4' },
-    { name: 'Parma Gray', hex: '#B0BCC8' },
-    { name: 'Light Blue', hex: '#8CA4B8' },
-    { name: 'Pale Wedgwood', hex: '#6A8AA8' },
-    { name: 'Pitch Blue', hex: '#3C4C78' },
-    { name: 'Lulworth Blue', hex: '#2C5E94' },
-    { name: "Cook's Blue", hex: '#244C7C' },
-    { name: 'St Giles Blue', hex: '#163E82' },
-    { name: 'Drawing Room Blue', hex: '#22304C' },
-    { name: 'Hague Blue', hex: '#223038' },
-    { name: 'Naval', hex: '#1C2A36' },
+    { name: 'Tea Rose', hex: '#D8B4BA' },
+    { name: 'Rouge Dust', hex: '#C89094' },
+    { name: 'Smoked Rose', hex: '#A8625C' },
+    { name: 'Pomegranate', hex: '#A02830' },
+    { name: 'Kiln Red', hex: '#9C3E30' },
+    { name: 'Supper Red', hex: '#862820' },
+    { name: 'Opera Box', hex: '#8E1A32' },
+    { name: 'Dusk Rouge', hex: '#722E36' },
+    { name: 'Rust Door', hex: '#662820' },
+    { name: 'Cellar Door', hex: '#4A0C16' },
   ],
   [
-    { name: 'Ice', hex: '#F3F6FC' },
-    { name: 'Air Blue', hex: '#E3EBF8' },
-    { name: 'Pale Royal', hex: '#C5D4F4' },
-    { name: 'Cornflower', hex: '#9BB4EA' },
-    { name: 'Delft', hex: '#6E8CDE' },
-    { name: 'Royal', hex: '#3E5ED4' },
-    { name: 'Banner Blue', hex: '#1E3CB8' },
-    { name: 'Klein Blue', hex: '#002FA7' },
-    { name: 'Night Royal', hex: '#001C78' },
-    { name: 'Ink Blue', hex: '#001048' },
-    { name: 'Abyss', hex: '#000614' },
+    { name: 'Opal Hour', hex: '#FBF6F4' },
+    { name: 'Rose Water', hex: '#F6D4CE' },
+    { name: 'Peach Stone', hex: '#E8A49C' },
+    { name: 'Poppy Petal', hex: '#D06868' },
+    { name: 'Lipstick', hex: '#902730' },
+    { name: 'Red Hearth', hex: '#780F1B' },
+    { name: 'Velvet Red', hex: '#630B15' },
+    { name: 'Red Reserve', hex: '#4E0811' },
+    { name: 'Midnight Rouge', hex: '#39060C' },
+    { name: 'Last Ember', hex: '#260509' },
+    { name: 'Soot', hex: '#150305' },
   ],
   [
-    { name: 'Sea Salt', hex: '#C8D0C8' },
-    { name: 'Pale Powder', hex: '#C4D0CC' },
-    { name: 'Palladian Blue', hex: '#A4B8B2' },
-    { name: 'Skylight', hex: '#9CB8BC' },
-    { name: 'Blue Ground', hex: '#6AADB8' },
-    { name: 'Dix Blue', hex: '#5A8E98' },
-    { name: 'Oval Room Blue', hex: '#5A847C' },
-    { name: 'Stone Blue', hex: '#4A7888' },
-    { name: 'Green Blue', hex: '#3C6C74' },
-    { name: 'De Nimes', hex: '#3E5C64' },
-    { name: 'Vardo', hex: '#2C5E5C' },
+    { name: 'Silk Robe', hex: '#D8CCD0' },
+    { name: 'Lilac Dust', hex: '#C4B4BC' },
+    { name: 'Mauve Hour', hex: '#A07C90' },
+    { name: 'Rhubarb', hex: '#8E6A78' },
+    { name: 'Plum Night', hex: '#5C3048' },
+    { name: 'Fig', hex: '#542C40' },
+    { name: 'Shadow Plum', hex: '#4E3C4C' },
+    { name: 'Velvet Dusk', hex: '#3C2848' },
+    { name: 'Dark Merlot', hex: '#3A2432' },
+    { name: 'Plum Black', hex: '#2C1824' },
+    { name: 'Blackberry Ink', hex: '#24181E' },
   ],
   [
-    { name: 'Cooking Apple Green', hex: '#C0C4A4' },
-    { name: 'Vert de Terre', hex: '#A8B07C' },
-    { name: 'Lichen', hex: '#8E8E64' },
-    { name: 'Breakfast Room Green', hex: '#7A8C54' },
-    { name: 'Yeabridge Green', hex: '#6A8838' },
-    { name: 'Folly Green', hex: '#5A7A3C' },
-    { name: 'Calke Green', hex: '#4C6840' },
-    { name: 'Green Smoke', hex: '#4E5C4A' },
-    { name: 'Card Room Green', hex: '#444E3C' },
-    { name: 'Bancha', hex: '#4E5824' },
-    { name: 'Studio Green', hex: '#323A34' },
+    { name: 'Camellia', hex: '#F8F1F3' },
+    { name: 'Petal Wash', hex: '#F0D5DC' },
+    { name: 'Rosé Hour', hex: '#E2A8B8' },
+    { name: 'Peony Petal', hex: '#C46A84' },
+    { name: 'Pinot', hex: '#9A3054' },
+    { name: 'Vintage Red', hex: '#7A1838' },
+    { name: 'Decanter', hex: '#5C102C' },
+    { name: 'Left Bank', hex: '#420C20' },
+    { name: 'Cellar Floor', hex: '#2E0816' },
+    { name: 'Black Vintage', hex: '#1C040E' },
+    { name: 'Wine Cave', hex: '#120308' },
   ],
   [
-    { name: "Elephant's Breath", hex: '#BEB4A8' },
-    { name: 'London Stone', hex: '#B4A090' },
-    { name: 'Universal Khaki', hex: '#A89270' },
-    { name: "Mouse's Back", hex: '#94826C' },
-    { name: 'Salon Drab', hex: '#5C4A3A' },
-    { name: 'Olive', hex: '#52501C' },
-    { name: "Tanner's Brown", hex: '#463830' },
-    { name: 'Silhouette', hex: '#423C38' },
-    { name: 'Wenge', hex: '#322A2C' },
-    { name: 'Boreal Forest', hex: '#243420' },
-    { name: 'Espresso', hex: '#241C18' },
+    { name: 'Glazed Light', hex: '#D4DCE4' },
+    { name: 'Rain Window', hex: '#B0BCC8' },
+    { name: 'Overcast Bay', hex: '#8CA4B8' },
+    { name: 'Willow Plate', hex: '#6A8AA8' },
+    { name: 'Twilight', hex: '#3C4C78' },
+    { name: 'Open Water', hex: '#2C5E94' },
+    { name: 'Sailcloth', hex: '#244C7C' },
+    { name: 'Cathedral Blue', hex: '#163E82' },
+    { name: 'Midnight Hour', hex: '#22304C' },
+    { name: 'Deep Water', hex: '#223038' },
+    { name: 'Deep Harbour', hex: '#1C2A36' },
   ],
   [
-    { name: 'Pavilion Gray', hex: '#C6C1B6' },
-    { name: 'Light Gray', hex: '#B4AEA2' },
-    { name: 'Purbeck Stone', hex: '#B4ACA0' },
-    { name: 'French Gray', hex: '#A8A89C' },
-    { name: 'Hardwick White', hex: '#A49C8C' },
-    { name: 'Charleston Gray', hex: '#867E74' },
-    { name: 'Lamp Room Gray', hex: '#646260' },
-    { name: "Mole's Breath", hex: '#6A6058' },
-    { name: 'Down Pipe', hex: '#4E5052' },
-    { name: 'Railings', hex: '#36383C' },
-    { name: 'Pitch Black', hex: '#161616' },
+    { name: 'Glass Morning', hex: '#F3F6FC' },
+    { name: 'Cold Morning', hex: '#E3EBF8' },
+    { name: 'Hydrangea', hex: '#C5D4F4' },
+    { name: 'Cobalt Room', hex: '#002FA7' },
+    { name: 'Blue Hour', hex: '#001C78' },
+    { name: 'Fountain Ink', hex: '#001048' },
+    { name: 'Night Swim', hex: '#000614' },
+  ],
+  [
+    { name: 'Marble Dust', hex: '#C6C1B6' },
+    { name: 'Plinth', hex: '#B4AEA2' },
+    { name: 'Quarry', hex: '#B4ACA0' },
+    { name: 'Lead Light', hex: '#A8A89C' },
+    { name: 'Cut Stone', hex: '#A49C8C' },
+    { name: 'Weathered Step', hex: '#867E74' },
+    { name: 'Smoke', hex: '#646260' },
+    { name: 'Old Pier', hex: '#6A6058' },
+    { name: 'Graphite', hex: '#4E5052' },
+    { name: 'Studio Iron', hex: '#36383C' },
+    { name: 'Ink Well', hex: '#161616' },
   ],
 ];
-
-const PAINTS = [...PAINT_CHART.flat(), ...PAINT_LIBRARY.flat()];
 
 function sameHex(a: string, b: string) {
   return a.replace('#', '').toLowerCase() === b.replace('#', '').toLowerCase();
@@ -386,7 +375,7 @@ export type KeptWallDraft = {
   workIds: string[];
   wall: string;
   paper: GardenWall['paper'];
-  frame: FrameTone;
+  frame: GardenWall['frame'];
   hang: number;
 };
 
@@ -519,6 +508,15 @@ const FRAME_TONES: { id: FrameTone; label: string }[] = [
   { id: 'light', label: 'Light' },
   { id: 'silver', label: 'Silver' },
   { id: 'gold', label: 'Gold' },
+  { id: 'bronze', label: 'Bronze' },
+  { id: 'float', label: 'Float' },
+];
+
+const HANG_LIGHTS: { id: HangLight; label: string }[] = [
+  { id: 'gallery', label: 'Gallery' },
+  { id: 'dim', label: 'Dim' },
+  { id: 'spot', label: 'Spot' },
+  { id: 'daylight', label: 'Daylight' },
 ];
 
 const MAT_COLOURS: { id: string; name: string; hex: string | null }[] = [
@@ -526,10 +524,28 @@ const MAT_COLOURS: { id: string; name: string; hex: string | null }[] = [
   { id: 'white', name: 'White', hex: '#f6f3ec' },
   { id: 'ivory', name: 'Ivory', hex: '#f3eadc' },
   { id: 'linen', name: 'Linen', hex: '#e6ded0' },
-  { id: 'grey', name: 'Grey', hex: '#c5c8cc' },
   { id: 'charcoal', name: 'Charcoal', hex: '#2a2c30' },
   { id: 'black', name: 'Black', hex: '#0c0c0e' },
+  { id: 'warm-white', name: 'Warm White', hex: '#EFEBE3' },
+  { id: 'bone', name: 'Bone', hex: '#DCD2C0' },
+  { id: 'none', name: 'None', hex: null },
 ];
+
+function shownMat(id: string): string {
+  if (id === 'grey') return 'warm-white';
+  if (MAT_COLOURS.some((c) => c.id === id)) return id;
+  return 'frame';
+}
+
+const FAMILIAR_ROOM = { paper: 'slate', wall: '#4a4e54', frame: 'dark' as const, mat: 'black' };
+const FAMILIAR_TITLES = new Set(['bask', 'slow burn', 'coals', 'the next room']);
+const FAMILIAR_IDS = new Set<string>();
+
+function familiarWork(work: ExploreWork): boolean {
+  if (FAMILIAR_IDS.has(work.id)) return true;
+  const title = (work.title || '').replace(/\.[^.]+$/, '').trim().toLowerCase();
+  return FAMILIAR_TITLES.has(title);
+}
 
 const ATELIER_HELP: { name: string; body: string }[] = [
   {
@@ -767,7 +783,14 @@ export function ArrangeWall({
   const warmed = useRef<ExploreWork[] | null>(null);
   const drawGen = useRef(0);
   const lastGround = useRef<{ hex: string; h: number; l: number } | null>(null);
+  const holdRoom = useRef(false);
+  if (recall) holdRoom.current = true;
   const [matColour, setMatColour] = useState('frame');
+  const [rampsOpen, setRampsOpen] = useState(false);
+  const [light, setLight] = useState<HangLight>('gallery');
+  const matShown = shownMat(matColour);
+  const matHex = MAT_COLOURS.find((c) => c.id === matShown)?.hex ?? null;
+  const matNone = matShown === 'none';
   const [barShut, setBarShut] = useState(false);
   const barWrote = useRef(false);
   const drawHang = useCallback(() => {
@@ -775,6 +798,7 @@ export function ArrangeWall({
     warmed.current = null;
     const picked = ready?.length ? ready : drawArrangement(catalogueRef.current, drawnIds.current);
     if (!picked?.length) return;
+    holdRoom.current = true;
     shown.current = new Set();
     setWatch(true);
     const n = picked.length as HangCount;
@@ -900,7 +924,9 @@ export function ArrangeWall({
   const trayClose = useRef(0);
   const paintsLeave = useRef(0);
   const pale = wallPaper ? wallPaper.pale : isPaleHex(wallColor);
-  const paintName = PAINTS.find((p) => sameHex(p.hex, wallColor))?.name;
+  const namedPaint = PAINT_CHART.flat().find((p) => sameHex(p.hex, wallColor));
+  const rampPaint = PAINT_LIBRARY.flat().find((p) => sameHex(p.hex, wallColor));
+  const paintName = namedPaint?.name ?? (rampPaint ? rampPaint.hex : null);
 
   const visibleSlots = useMemo(
     () => Array.from({ length: count }, (_, i) => slots[i] ?? null),
@@ -937,9 +963,10 @@ export function ArrangeWall({
         String(hang),
         String(step),
         String(matDepth),
-        matColour,
+        matShown,
+        light,
       ].join('~'),
-    [layoutId, slots, wallColor, wallPaperId, frameTone, hang, step, matDepth, matColour],
+    [layoutId, slots, wallColor, wallPaperId, frameTone, hang, step, matDepth, matShown, light],
   );
 
   useEffect(() => {
@@ -992,6 +1019,23 @@ export function ArrangeWall({
     setLookOpen(false);
     setPaintsOpen(false);
   }, [recall]);
+
+  useEffect(() => {
+    if (holdRoom.current) return;
+    const hung = slots.slice(0, count).filter((work): work is ExploreWork => Boolean(work));
+    if (!hung.length) return;
+    if (hung.every(familiarWork)) {
+      setWallPaperId(FAMILIAR_ROOM.paper);
+      setWallColor(FAMILIAR_ROOM.wall);
+      setFrameTone(FAMILIAR_ROOM.frame);
+      setMatColour(FAMILIAR_ROOM.mat);
+      return;
+    }
+    setWallPaperId('slate');
+    setWallColor('#4a4e54');
+    setFrameTone('med');
+    setMatColour('frame');
+  }, [slots, count]);
 
   const openTray = useCallback(() => {
     window.clearTimeout(trayClose.current);
@@ -1322,7 +1366,9 @@ export function ArrangeWall({
         hang,
         step,
         matDepth,
-        matColor: MAT_COLOURS.find((c) => c.id === matColour)?.hex,
+        matColor: matNone ? null : matHex,
+        matNone,
+        light,
         wallPaper: paperEl,
         wallEl: cropRef.current,
         rows: hangLayout.rows,
@@ -1347,7 +1393,7 @@ export function ArrangeWall({
       setSharing(false);
       setEncodeLabel(null);
     }
-  }, [hangReady, sharing, parting, readySave, visibleSlots, count, hangLayout.file, hangLayout.rows, wallColor, frameTone, hang, step, hangHasMotion, wallPaper, matDepth, matColour, readHung]);
+  }, [hangReady, sharing, parting, readySave, visibleSlots, count, hangLayout.file, hangLayout.rows, wallColor, frameTone, hang, step, hangHasMotion, wallPaper, matDepth, matHex, matNone, light, readHung]);
 
   const exportParts = useCallback(async () => {
     if (sharing || partsBusy.current) return;
@@ -1429,7 +1475,9 @@ export function ArrangeWall({
           hang,
           step,
           matDepth,
-          matColor: MAT_COLOURS.find((c) => c.id === matColour)?.hex,
+          matColor: matNone ? null : matHex,
+          matNone,
+          light,
           wallPaper: paperEl,
           pieces: [{ work: piece.work, ar: piece.ar, media: piece.media }],
           filename: `nikxart-part-${piece.slot + 1}-of-${count}.${moving ? 'mp4' : 'jpg'}`,
@@ -1476,7 +1524,7 @@ export function ArrangeWall({
         setEncodeLabel(null);
       }
     }
-  }, [count, hangReady, sharing, readyParts, hangLayout.file, wallColor, frameTone, hang, step, wallPaper, matDepth, matColour, readHung]);
+  }, [count, hangReady, sharing, readyParts, hangLayout.file, wallColor, frameTone, hang, step, wallPaper, matDepth, matHex, matNone, light, readHung]);
 
   const keepWall = useCallback(async () => {
     const frames = count >= 2 && count <= 5 ? (count as 2 | 3 | 4 | 5) : null;
@@ -1501,7 +1549,7 @@ export function ArrangeWall({
         workIds: hung.map((work) => work!.id),
         wall: (wallPaper?.hex ?? wallColor).toLowerCase(),
         paper: PAPER_IDS.find((id) => id === wallPaperId) ?? null,
-        frame: frameTone,
+        frame: frameTone as GardenWall['frame'],
         hang: Math.round(hang * 100) / 100,
       });
       writeWallLayout(id, hangLayout.id);
@@ -1546,10 +1594,92 @@ export function ArrangeWall({
     return () => ro.disconnect();
   }, [locked, immersive, helpOpen, sparse]);
 
+  const chooseWall = (hex: string) => {
+    holdRoom.current = true;
+    setWallColor(hex);
+    setWallPaperId(null);
+  };
+  const choosePaper = (paper: WallPaper, closePaints = false) => {
+    holdRoom.current = true;
+    setWallPaperId(paper.id);
+    setWallColor(paper.hex);
+    if (closePaints) setPaintsOpen(false);
+  };
+  const chooseFrame = (id: FrameTone) => {
+    holdRoom.current = true;
+    setFrameTone(id);
+  };
+  const chooseMat = (id: string) => {
+    holdRoom.current = true;
+    setMatColour(id);
+  };
+  const paintGrid = (hover: boolean) => (
+    <>
+      {PAINT_CHART.map((row, rowIndex) => (
+        <span key={`named-${rowIndex}`} className="ex-arrange-paints-block is-swatch-row">
+          {row.map((p, i) => (
+            <button
+              key={`${rowIndex}-${i}-${p.hex}`}
+              type="button"
+              role="option"
+              aria-selected={sameHex(wallColor, p.hex) && !wallPaperId}
+              className={`ex-arrange-paint${sameHex(wallColor, p.hex) && !wallPaperId ? ' is-on' : ''}`}
+              style={{ background: p.hex }}
+              title={p.name}
+              aria-label={p.name}
+              onMouseEnter={hover ? () => setPaintHint(p.name) : undefined}
+              onMouseLeave={hover ? () => setPaintHint(null) : undefined}
+              onFocus={hover ? () => setPaintHint(p.name) : undefined}
+              onBlur={hover ? () => setPaintHint(null) : undefined}
+              onClick={() => {
+                chooseWall(p.hex);
+                setPaintHint(p.name);
+              }}
+            />
+          ))}
+        </span>
+      ))}
+      <button
+        type="button"
+        className="ex-arrange-ramps-toggle"
+        aria-expanded={rampsOpen}
+        onClick={() => setRampsOpen((open) => !open)}
+      >
+        {rampsOpen ? 'Less' : 'More'}
+      </button>
+      {rampsOpen
+        ? PAINT_LIBRARY.map((row, rowIndex) => (
+            <span key={`ramp-${rowIndex}`} className="ex-arrange-paints-block is-swatch-row">
+              {row.map((p, i) => (
+                <button
+                  key={`ramp-${rowIndex}-${i}-${p.hex}`}
+                  type="button"
+                  role="option"
+                  aria-selected={sameHex(wallColor, p.hex) && !wallPaperId}
+                  className={`ex-arrange-paint${sameHex(wallColor, p.hex) && !wallPaperId ? ' is-on' : ''}`}
+                  style={{ background: p.hex }}
+                  title={p.hex}
+                  aria-label={p.hex}
+                  onMouseEnter={hover ? () => setPaintHint(p.hex) : undefined}
+                  onMouseLeave={hover ? () => setPaintHint(null) : undefined}
+                  onFocus={hover ? () => setPaintHint(p.hex) : undefined}
+                  onBlur={hover ? () => setPaintHint(null) : undefined}
+                  onClick={() => {
+                    chooseWall(p.hex);
+                    setPaintHint(p.hex);
+                  }}
+                />
+              ))}
+            </span>
+          ))
+        : null}
+    </>
+  );
+
   return (
     <motion.div
       ref={stageRef}
-      className={`ex-arrange${sparse ? ' is-sparse' : ''}${pale ? ' is-pale' : ''}${wallPaper?.src ? ' has-paper' : ''}${sitting ? ' is-sitting' : ''}${immersive ? ' is-immersive' : ''}${barShut ? ' is-bar-shut' : ''}`}
+      className={`ex-arrange is-light-${light}${sparse ? ' is-sparse' : ''}${pale ? ' is-pale' : ''}${wallPaper?.src ? ' has-paper' : ''}${sitting ? ' is-sitting' : ''}${immersive ? ' is-immersive' : ''}${barShut ? ' is-bar-shut' : ''}`}
       style={{
         backgroundColor: 'transparent',
         ...frameCssVars(wallPaper?.hex ?? wallColor, frameTone),
@@ -1564,6 +1694,7 @@ export function ArrangeWall({
     >
       <div className="ex-arrange-ground" style={{ background: wallPaper?.hex ?? wallColor }} />
       {wallPaper ? <div className="ex-arrange-ground ex-arrange-paper" style={paperStyle(wallPaper)} /> : null}
+      {light !== 'gallery' ? <div className={`ex-arrange-light-ground is-${light}`} /> : null}
       {!locked ? (
       <LookBook
         open={lookOpen}
@@ -1690,7 +1821,7 @@ export function ArrangeWall({
                 key={t.id}
                 type="button"
                 className={`ex-arrange-mode${frameTone === t.id ? ' is-on' : ''}`}
-                onClick={() => setFrameTone(t.id)}
+                onClick={() => chooseFrame(t.id)}
                 title={`${t.label} frame`}
                 aria-label={`${t.label} frame`}
                 aria-pressed={frameTone === t.id}
@@ -1702,9 +1833,9 @@ export function ArrangeWall({
           <label className="ex-arrange-mat-pick ex-arrange-desk-only">
             <span>Mat</span>
             <select
-              value={matColour}
+              value={matShown}
               aria-label="Mat colour"
-              onChange={(e) => setMatColour(e.target.value)}
+              onChange={(e) => chooseMat(e.target.value)}
             >
               {MAT_COLOURS.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -1713,6 +1844,19 @@ export function ArrangeWall({
               ))}
             </select>
           </label>
+          <div className="ex-arrange-light-row ex-arrange-desk-only" role="group" aria-label="Light">
+            {HANG_LIGHTS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`ex-arrange-mode${light === item.id ? ' is-on' : ''}`}
+                onClick={() => setLight(item.id)}
+                aria-pressed={light === item.id}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="ex-arrange-walls" role="group" aria-label="Wall colour">
           <div className="ex-arrange-papers" role="group" aria-label="Wall papers">
@@ -1721,15 +1865,11 @@ export function ArrangeWall({
                 key={p.id}
                 type="button"
                 className={`ex-arrange-paper${wallPaperId === p.id ? ' is-on' : ''}${TUCKED_PAPERS.includes(p.id) ? ' is-tucked' : ''}`}
-                style={paperStyle(p)}
+                style={chipStyle(p)}
                 title={p.name}
                 aria-label={p.name}
                 aria-pressed={wallPaperId === p.id}
-                onClick={() => {
-                  setWallPaperId(p.id);
-                  setWallColor(p.hex);
-                  setPaintsOpen(false);
-                }}
+                onClick={() => choosePaper(p, true)}
               />
             ))}
           </div>
@@ -1766,17 +1906,14 @@ export function ArrangeWall({
                       role="option"
                       aria-selected={wallPaperId === p.id}
                       className={`ex-arrange-paint ex-arrange-paint-paper${wallPaperId === p.id ? ' is-on' : ''}`}
-                      style={paperStyle(p)}
+                      style={chipStyle(p)}
                       title={p.name}
                       aria-label={p.name}
                       onMouseEnter={() => setPaintHint(p.name)}
                       onFocus={() => setPaintHint(p.name)}
                       onMouseLeave={() => setPaintHint(null)}
                       onBlur={() => setPaintHint(null)}
-                      onClick={() => {
-                        setWallPaperId(p.id);
-                        setWallColor(p.hex);
-                      }}
+                      onClick={() => choosePaper(p)}
                     />
                   ))}
                 </span>
@@ -1797,37 +1934,13 @@ export function ArrangeWall({
                       onFocus={() => setPaintHint('Grey')}
                       onBlur={() => setPaintHint(null)}
                       onClick={() => {
-                        setWallColor(c);
-                        setWallPaperId(null);
+                        chooseWall(c);
+                        setPaintHint('Grey');
                       }}
                     />
                   ))}
                 </span>
-                {[PAINT_CHART, PAINT_LIBRARY].map((chart, chartIndex) => (
-                  <span key={chartIndex} className="ex-arrange-paints-block">
-                    <span className="ex-arrange-paints-rule" role="separator" />
-                    {chart.flat().map((p) => (
-                      <button
-                        key={p.name}
-                        type="button"
-                        role="option"
-                        aria-selected={sameHex(wallColor, p.hex) && !wallPaperId}
-                        className={`ex-arrange-paint${sameHex(wallColor, p.hex) && !wallPaperId ? ' is-on' : ''}`}
-                        style={{ background: p.hex }}
-                        title={p.name}
-                        aria-label={p.name}
-                        onMouseEnter={() => setPaintHint(p.name)}
-                        onMouseLeave={() => setPaintHint(null)}
-                        onFocus={() => setPaintHint(p.name)}
-                        onBlur={() => setPaintHint(null)}
-                        onClick={() => {
-                          setWallColor(p.hex);
-                          setWallPaperId(null);
-                        }}
-                      />
-                    ))}
-                  </span>
-                ))}
+                {paintGrid(true)}
                 <p className="ex-arrange-paints-name">{paintHint ?? paintName ?? 'House paints'}</p>
               </div>
             ) : null}
@@ -2069,7 +2182,7 @@ export function ArrangeWall({
                 key={t.id}
                 type="button"
                 className={`ex-arrange-mode${frameTone === t.id ? ' is-on' : ''}`}
-                onClick={() => setFrameTone(t.id)}
+                onClick={() => chooseFrame(t.id)}
                 aria-pressed={frameTone === t.id}
               >
                 {t.label}
@@ -2079,9 +2192,9 @@ export function ArrangeWall({
           <p className="ex-arrange-room-label">Mat</p>
           <label className="ex-arrange-mat-pick">
             <select
-              value={matColour}
+              value={matShown}
               aria-label="Mat colour"
-              onChange={(e) => setMatColour(e.target.value)}
+              onChange={(e) => chooseMat(e.target.value)}
             >
               {MAT_COLOURS.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -2119,6 +2232,20 @@ export function ArrangeWall({
               X2
             </button>
           </div>
+          <p className="ex-arrange-room-label">Light</p>
+          <div className="ex-arrange-room-row ex-arrange-light-row" role="group" aria-label="Light">
+            {HANG_LIGHTS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`ex-arrange-mode${light === item.id ? ' is-on' : ''}`}
+                onClick={() => setLight(item.id)}
+                aria-pressed={light === item.id}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
           <p className="ex-arrange-room-label">Grey</p>
           <div className="ex-arrange-room-row" role="group" aria-label="Grey walls">
             {WALLS.map((c) => (
@@ -2128,10 +2255,7 @@ export function ArrangeWall({
                 className={`ex-arrange-swatch${sameHex(wallColor, c) && !wallPaperId ? ' is-on' : ''}`}
                 style={{ background: c }}
                 aria-label={`Wall ${c}`}
-                onClick={() => {
-                  setWallColor(c);
-                  setWallPaperId(null);
-                }}
+                onClick={() => chooseWall(c)}
               />
             ))}
           </div>
@@ -2142,48 +2266,24 @@ export function ArrangeWall({
                 key={p.id}
                 type="button"
                 className={`ex-arrange-paper${wallPaperId === p.id ? ' is-on' : ''}`}
-                style={paperStyle(p)}
+                style={chipStyle(p)}
                 title={p.name}
                 aria-label={p.name}
                 aria-pressed={wallPaperId === p.id}
-                onClick={() => {
-                  setWallPaperId(p.id);
-                  setWallColor(p.hex);
-                }}
+                onClick={() => choosePaper(p)}
               />
             ))}
           </div>
           <p className="ex-arrange-room-label">Paint</p>
           <div className="ex-arrange-paints" role="listbox" aria-label="House paints">
-            {[PAINT_CHART, PAINT_LIBRARY].map((chart, chartIndex) => (
-              <span key={chartIndex} className="ex-arrange-paints-block">
-                {chartIndex > 0 ? <span className="ex-arrange-paints-rule" role="separator" /> : null}
-                {chart.flat().map((p) => (
-                  <button
-                    key={p.name}
-                    type="button"
-                    role="option"
-                    aria-selected={sameHex(wallColor, p.hex) && !wallPaperId}
-                    className={`ex-arrange-paint${sameHex(wallColor, p.hex) && !wallPaperId ? ' is-on' : ''}`}
-                    style={{ background: p.hex }}
-                    title={p.name}
-                    aria-label={p.name}
-                    onClick={() => {
-                      setWallColor(p.hex);
-                      setWallPaperId(null);
-                      setPaintHint(p.name);
-                    }}
-                  />
-                ))}
-              </span>
-            ))}
+            {paintGrid(false)}
             <p className="ex-arrange-paints-name">{paintHint ?? paintName ?? 'House paints'}</p>
           </div>
         </aside>
       ) : null}
 
       <div
-        className={`ex-arrange-wall is-${count} is-step-${step} is-frame-${frameTone} is-mat-${matDepth}${autoFrame ? ' is-auto' : ''}${hangLayout.rows > 1 ? ' is-multirow' : ''}`}
+        className={`ex-arrange-wall is-${count} is-step-${step} is-frame-${frameTone} is-mat-${matNone ? 0 : matDepth}${autoFrame ? ' is-auto' : ''}${hangLayout.rows > 1 ? ' is-multirow' : ''}`}
         data-layout={hangLayout.id}
         style={{
           ['--hang' as string]: String(hang),
@@ -2193,9 +2293,7 @@ export function ArrangeWall({
           ['--n' as string]: String(hangLayout.cols),
           ['--gap-n' as string]: String(Math.max(0, hangLayout.cols - 1)),
           ...uiSurface(wallPaper?.hex ?? wallColor),
-          ...(MAT_COLOURS.find((c) => c.id === matColour)?.hex
-            ? { ['--frame-mat' as string]: MAT_COLOURS.find((c) => c.id === matColour)!.hex }
-            : {}),
+          ...(!matNone && matHex ? { ['--frame-mat' as string]: matHex } : {}),
         }}
         onPointerDown={(e) => {
           if (!hangReady) return;
@@ -2307,7 +2405,39 @@ export function ArrangeWall({
                   className="ex-arrange-frame"
                   style={{ ['--ar' as string]: String(ar) }}
                 >
+                  {frameTone === 'dark' || frameTone === 'bronze' ? (
+                    <>
+                      <i className="ex-arrange-grain is-t" aria-hidden />
+                      <i className="ex-arrange-grain is-b" aria-hidden />
+                      <i className="ex-arrange-grain is-l" aria-hidden><i /></i>
+                      <i className="ex-arrange-grain is-r" aria-hidden><i /></i>
+                    </>
+                  ) : null}
+                  {frameTone === 'bronze' ? (
+                    <>
+                      <i className="ex-arrange-patina is-b" aria-hidden />
+                      <i className="ex-arrange-patina is-r" aria-hidden />
+                      <i className="ex-arrange-patina is-valley-b" aria-hidden />
+                      <i className="ex-arrange-patina is-valley-r" aria-hidden />
+                    </>
+                  ) : null}
+                  {light !== 'gallery' && frameTone !== 'float' ? (
+                    <>
+                      <i className="ex-arrange-band-light is-t" aria-hidden />
+                      <i className="ex-arrange-band-light is-b" aria-hidden />
+                      <i className="ex-arrange-band-light is-l" aria-hidden />
+                      <i className="ex-arrange-band-light is-r" aria-hidden />
+                    </>
+                  ) : null}
                   <div className="ex-arrange-mat">
+                    {light !== 'gallery' && !matNone ? (
+                      <>
+                        <i className="ex-arrange-mat-light is-t" aria-hidden />
+                        <i className="ex-arrange-mat-light is-b" aria-hidden />
+                        <i className="ex-arrange-mat-light is-l" aria-hidden />
+                        <i className="ex-arrange-mat-light is-r" aria-hidden />
+                      </>
+                    ) : null}
                     {work ? (
                       (() => {
                         const activeTier = tiers.find((t) => t.id === tierId) || tiers[0];

@@ -23,10 +23,9 @@ const PAPERS: { name: string; hex: string }[] = [
   { name: 'Umber', hex: '#3a342e' },
   { name: 'Air', hex: '#e7eef6' },
   { name: 'Wine', hex: '#5c102c' },
-  { name: 'Lacquer', hex: '#530C12' },
 ];
 
-const GREYS = ['#0e0f12', '#16181c', '#1e2126', '#282c32', '#343840', '#434850', '#5a6068', '#9aa0a6', '#c5c8cc', '#eeeae4'];
+const GREYS = ['#0e0f12', '#16181c', '#1e2126', '#282c32', '#343840', '#434850', '#66625e', '#8a8580', '#a09d99', '#c9c7c3', '#eeeae4'];
 
 function hexToRgb(hex: string) {
   const raw = hex.replace('#', '');
@@ -103,6 +102,8 @@ export function pickGround(
   else if (artL >= 0.46 && artL <= 0.62) wantPale = Math.random() < 0.3;
 
   const pool = LIBRARY.filter((g) => {
+    // Grey steps 7–10 sit between the pale and deep cutoffs, and step 11 is a touch too saturated for the pale rule. Keep every grey step eligible on its own side of the row.
+    if (g.name === 'Grey') return wantPale ? g.l >= 0.7 : g.l < 0.7;
     if (wantPale) return g.l >= 0.72 && g.s <= 0.2;
     if (g.l > 0.3) return false;
     if (g.s <= 0.22) return true;
@@ -123,6 +124,23 @@ export function pickGround(
       if (!previous) return true;
       return hueDist(g.h, previous.h) > 12 || Math.abs(g.l - previous.l) > 0.1;
     }) ?? ranked[0];
+  // A neutral picture used to land on a near-grey paint and then skip the grey row, because those steps sit too close in hue to win the next draw. Quiet art walks the grey steps so each of the 11 can come up. Coloured art still uses the paint score above.
+  const neutral = artH == null || chroma < 0.12;
+  const greyRow = GREYS.map((hex) => LIBRARY.find((g) => g.name === 'Grey' && sameHex(g.hex, hex))).filter(
+    (g): g is Swatch => Boolean(g && (wantPale ? g.l >= 0.7 : g.l < 0.7)),
+  );
+  if (neutral && greyRow.length) {
+    const prevGrey = previous ? greyRow.findIndex((g) => sameHex(g.hex, previous.hex)) : -1;
+    if (prevGrey >= 0) {
+      const next = greyRow[(prevGrey + 1) % greyRow.length];
+      return { ...next, frame: frameFor(next, artH) };
+    }
+    const targetL = wantPale ? 0.84 : 0.16;
+    const nearest = greyRow.slice().sort((a, b) => Math.abs(a.l - targetL) - Math.abs(b.l - targetL))[0];
+    if (Math.abs(nearest.l - targetL) <= Math.abs(chosen.l - targetL) + 0.05) {
+      return { ...nearest, frame: frameFor(nearest, artH) };
+    }
+  }
   return { ...chosen, frame: frameFor(chosen, artH) };
 }
 

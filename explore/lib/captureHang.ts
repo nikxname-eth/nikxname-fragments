@@ -30,6 +30,153 @@ function resolveFrameTone(frameTone?: FrameTone, pale?: boolean): FrameTone {
   return pale ? 'light' : 'med';
 }
 
+export type HangLight = 'gallery' | 'dim' | 'spot' | 'daylight';
+
+type GrainPair = { flat: CanvasImageSource | null; side: CanvasImageSource | null };
+
+let grainLoaded: Promise<GrainPair> | null = null;
+
+function loadGrain(): Promise<GrainPair> {
+  if (grainLoaded) return grainLoaded;
+  grainLoaded = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const side = document.createElement('canvas');
+      side.width = img.naturalHeight || img.width;
+      side.height = img.naturalWidth || img.width;
+      const g = side.getContext('2d');
+      if (!g || !side.width || !side.height) {
+        resolve({ flat: img, side: null });
+        return;
+      }
+      g.translate(side.width / 2, side.height / 2);
+      g.rotate(Math.PI / 2);
+      g.drawImage(img, -(img.naturalWidth || img.width) / 2, -(img.naturalHeight || img.height) / 2);
+      resolve({ flat: img, side });
+    };
+    img.onerror = () => resolve({ flat: null, side: null });
+    img.src = '/garden/frames/brushed-grain.webp';
+  });
+  return grainLoaded;
+}
+
+function paintWallLight(ctx: CanvasRenderingContext2D, w: number, h: number, light: HangLight) {
+  if (light === 'gallery') return;
+  ctx.save();
+  if (light === 'dim') {
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.fillRect(0, 0, w, h);
+  } else if (light === 'daylight') {
+    ctx.fillStyle = 'rgba(214,226,238,0.20)';
+    ctx.fillRect(0, 0, w, h);
+  } else {
+    ctx.save();
+    ctx.translate(w * 0.5, h * 0.4);
+    ctx.scale(1, 1.28);
+    const radius = Math.max(w, h) * 0.62;
+    const pool = ctx.createRadialGradient(0, 0, radius * 0.08, 0, 0, radius);
+    pool.addColorStop(0, 'rgba(255,250,240,0.14)');
+    pool.addColorStop(0.34, 'rgba(255,250,240,0.04)');
+    pool.addColorStop(0.76, 'rgba(0,0,0,0.28)');
+    pool.addColorStop(1, 'rgba(0,0,0,0.40)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(-w, -h, w * 2, h * 2);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function lightColour(light: HangLight): string | null {
+  if (light === 'dim') return 'rgba(0,0,0,0.34)';
+  if (light === 'daylight') return 'rgba(214,226,238,0.20)';
+  if (light === 'spot') return 'rgba(255,246,230,0.10)';
+  return null;
+}
+
+function paintGrain(
+  ctx: CanvasRenderingContext2D,
+  frame: FrameRect,
+  flat: CanvasImageSource | null,
+  side: CanvasImageSource | null,
+) {
+  if (!flat) return;
+  const bands: { img: CanvasImageSource; x: number; y: number; w: number; h: number }[] = [
+    { img: flat, x: frame.x, y: frame.y, w: frame.fw, h: frame.my - frame.y },
+    { img: flat, x: frame.x, y: frame.my + frame.mh, w: frame.fw, h: frame.y + frame.fh - (frame.my + frame.mh) },
+    { img: side || flat, x: frame.x, y: frame.y, w: frame.mx - frame.x, h: frame.fh },
+    { img: side || flat, x: frame.mx + frame.mw, y: frame.y, w: frame.x + frame.fw - (frame.mx + frame.mw), h: frame.fh },
+  ];
+  for (const band of bands) {
+    if (band.w < 0.5 || band.h < 0.5) continue;
+    const pattern = ctx.createPattern(band.img, 'repeat');
+    if (!pattern) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(band.x, band.y, band.w, band.h);
+    ctx.clip();
+    ctx.globalAlpha = 0.09;
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.fillStyle = pattern;
+    ctx.fillRect(band.x, band.y, band.w, band.h);
+    ctx.restore();
+  }
+}
+
+function paintPatina(ctx: CanvasRenderingContext2D, frame: FrameRect, unit: number) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(frame.x, frame.y, frame.fw, frame.fh);
+  ctx.rect(frame.mx, frame.my, frame.mw, frame.mh);
+  ctx.clip('evenodd');
+  ctx.strokeStyle = '#3F3B2C';
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = 0.32;
+  ctx.lineWidth = Math.max(1.5, unit * 1.6);
+  ctx.beginPath();
+  ctx.moveTo(frame.mx, frame.my + frame.mh);
+  ctx.lineTo(frame.mx + frame.mw, frame.my + frame.mh);
+  ctx.lineTo(frame.mx + frame.mw, frame.my);
+  ctx.stroke();
+  const bottom = frame.y + frame.fh - (frame.my + frame.mh);
+  const right = frame.x + frame.fw - (frame.mx + frame.mw);
+  ctx.globalAlpha = 0.26;
+  ctx.lineWidth = Math.max(1, unit);
+  ctx.beginPath();
+  if (bottom > 2) {
+    const y = frame.my + frame.mh + bottom * 0.48;
+    ctx.moveTo(frame.x, y);
+    ctx.lineTo(frame.x + frame.fw, y);
+  }
+  if (right > 2) {
+    const x = frame.mx + frame.mw + right * 0.48;
+    ctx.moveTo(x, frame.y);
+    ctx.lineTo(x, frame.y + frame.fh);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function paintBandLight(
+  ctx: CanvasRenderingContext2D,
+  light: HangLight,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  hole?: { x: number; y: number; w: number; h: number },
+) {
+  const colour = lightColour(light);
+  if (!colour || w < 0.5 || h < 0.5) return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  if (hole && hole.w > 0.5 && hole.h > 0.5) ctx.rect(hole.x, hole.y, hole.w, hole.h);
+  ctx.clip(hole ? 'evenodd' : 'nonzero');
+  ctx.fillStyle = colour;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+}
+
 const MAX_STILL_EDGE = 3840;
 const MAX_VIDEO_EDGE = 1920;
 const PROXY = '/api/download';
@@ -737,66 +884,105 @@ function paintHang(
   wallPaper?: CanvasImageSource | null,
   fit = 1,
   matColor?: string | null,
+  light: HangLight = 'gallery',
+  matNone = false,
+  grain: GrainPair = { flat: null, side: null },
 ) {
   fillWall(ctx, layout.canvasW, layout.canvasH, wallColor, wallPaper);
+  paintWallLight(ctx, layout.canvasW, layout.canvasH, light);
   const finish = contrastFinish(frameTone, wallColor);
+  const floated = frameTone === 'float';
   const { s, frames } = layout;
   for (let i = 0; i < pieces.length; i++) {
-    const f = frames[i];
+    const measured = frames[i];
+    const f = floated
+      ? {
+          ...measured,
+          x: matNone ? measured.ix : measured.mx,
+          y: matNone ? measured.iy : measured.my,
+          fw: matNone ? measured.iw : measured.mw,
+          fh: matNone ? measured.ih : measured.mh,
+          mx: matNone ? measured.ix : measured.mx,
+          my: matNone ? measured.iy : measured.my,
+          mw: matNone ? measured.iw : measured.mw,
+          mh: matNone ? measured.ih : measured.mh,
+        }
+      : measured;
     // Same cast as the wall: a long soft shadow down-right, then a short contact shadow.
     // `s` is canvas pixels per screen pixel when the hang was measured off the page.
-    const unit = layout.fromDom ? Math.max(1, s) : Math.max(1, (f.mx - f.x) / 14);
-    const cast = (ox: number, oy: number, blur: number, color: string) => {
+    const unit = layout.fromDom ? Math.max(1, s) : Math.max(1, Math.abs(f.mx - f.x) / 14 || 1);
+    const cast = (ox: number, oy: number, blur: number, color: string, fill: string) => {
       ctx.save();
       ctx.shadowColor = color;
       ctx.shadowBlur = blur * unit;
       ctx.shadowOffsetX = ox * unit;
       ctx.shadowOffsetY = oy * unit;
-      ctx.fillStyle = finish.metal[finish.metal.length - 1]?.[1] || '#141416';
+      ctx.fillStyle = fill;
       ctx.fillRect(f.x, f.y, f.fw, f.fh);
       ctx.restore();
     };
-    cast(9, 22, 36, 'rgba(10,6,8,0.22)');
-    cast(2, 5, 10, 'rgba(10,6,8,0.1)');
+    const caster = floated
+      ? matNone
+        ? wallColor
+        : matColor || finish.mat
+      : finish.metal[finish.metal.length - 1]?.[1] || '#141416';
+    cast(9, 22, 36, 'rgba(10,6,8,0.22)', caster);
+    cast(2, 5, 10, 'rgba(10,6,8,0.1)', caster);
+    if (frameTone === 'dark') cast(0, 2, 6, 'rgba(0,0,0,0.40)', caster);
 
-    const dx = Math.sin((155 * Math.PI) / 180);
-    const dy = -Math.cos((155 * Math.PI) / 180);
-    const metal = ctx.createLinearGradient(
-      f.x + f.fw * 0.5 - dx * f.fw,
-      f.y + f.fh * 0.5 - dy * f.fh,
-      f.x + f.fw * 0.5 + dx * f.fw,
-      f.y + f.fh * 0.5 + dy * f.fh,
-    );
-    for (const [stop, color] of finish.metal) metal.addColorStop(stop, color);
-    ctx.fillStyle = metal;
-    ctx.fillRect(f.x, f.y, f.fw, f.fh);
+    // Dark's highlight lip is 1.5px on the desktop frame and 1px from 720px down, matching the screen rule.
+    const darkLipPx =
+      frameTone === 'dark' && typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches
+        ? 1
+        : 1.5;
+    const lip = Math.max(1, frameTone === 'dark' ? unit * darkLipPx : unit);
+    if (!floated) {
+      const dx = Math.sin((155 * Math.PI) / 180);
+      const dy = -Math.cos((155 * Math.PI) / 180);
+      const metal = ctx.createLinearGradient(
+        f.x + f.fw * 0.5 - dx * f.fw,
+        f.y + f.fh * 0.5 - dy * f.fh,
+        f.x + f.fw * 0.5 + dx * f.fw,
+        f.y + f.fh * 0.5 + dy * f.fh,
+      );
+      for (const [stop, color] of finish.metal) metal.addColorStop(stop, color);
+      ctx.fillStyle = metal;
+      ctx.fillRect(f.x, f.y, f.fw, f.fh);
 
-    const lip = Math.max(1, unit);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(f.x, f.y, f.fw, f.fh);
-    ctx.clip();
-    ctx.beginPath();
-    ctx.moveTo(f.x + lip, f.y + f.fh - lip * 3);
-    ctx.lineTo(f.x + lip, f.y + lip);
-    ctx.lineTo(f.x + f.fw - lip * 3, f.y + lip);
-    ctx.strokeStyle = finish.highlight;
-    ctx.lineWidth = lip;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(f.x + lip * 2, f.y + f.fh - lip);
-    ctx.lineTo(f.x + f.fw - lip, f.y + f.fh - lip);
-    ctx.lineTo(f.x + f.fw - lip, f.y + lip * 2);
-    ctx.strokeStyle = finish.shade;
-    ctx.lineWidth = lip * 2;
-    ctx.stroke();
-    ctx.restore();
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(f.x, f.y, f.fw, f.fh);
+      ctx.clip();
+      ctx.beginPath();
+      ctx.moveTo(f.x + lip, f.y + f.fh - lip * 3);
+      ctx.lineTo(f.x + lip, f.y + lip);
+      ctx.lineTo(f.x + f.fw - lip * 3, f.y + lip);
+      ctx.strokeStyle = finish.highlight;
+      ctx.lineWidth = frameTone === 'dark' ? Math.max(darkLipPx, lip) : lip;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(f.x + lip * 2, f.y + f.fh - lip);
+      ctx.lineTo(f.x + f.fw - lip, f.y + f.fh - lip);
+      ctx.lineTo(f.x + f.fw - lip, f.y + lip * 2);
+      ctx.strokeStyle = finish.shade;
+      ctx.lineWidth = lip * 2;
+      ctx.stroke();
+      ctx.restore();
 
-    ctx.fillStyle = matColor || finish.mat;
-    ctx.fillRect(f.mx, f.my, f.mw, f.mh);
-    ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-    ctx.lineWidth = lip;
-    ctx.strokeRect(f.mx + lip / 2, f.my + lip / 2, Math.max(1, f.mw - lip), Math.max(1, f.mh - lip));
+      if (frameTone === 'dark' || frameTone === 'bronze') paintGrain(ctx, f, grain.flat, grain.side);
+      if (frameTone === 'bronze') paintPatina(ctx, f, unit);
+      paintBandLight(ctx, light, f.x, f.y, f.fw, f.fh, { x: f.mx, y: f.my, w: f.mw, h: f.mh });
+    }
+
+    if (!matNone) {
+      ctx.fillStyle = matColor || finish.mat;
+      ctx.fillRect(f.mx, f.my, f.mw, f.mh);
+      ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+      const matLine = Math.max(1, unit);
+      ctx.lineWidth = matLine;
+      ctx.strokeRect(f.mx + matLine / 2, f.my + matLine / 2, Math.max(1, f.mw - matLine), Math.max(1, f.mh - matLine));
+      paintBandLight(ctx, light, f.mx, f.my, f.mw, f.mh, { x: f.ix, y: f.iy, w: f.iw, h: f.ih });
+    }
   }
   paintOpenings(ctx, layout, pieces, sources, fit);
 }
@@ -1147,6 +1333,8 @@ async function captureHangVideo(opts: {
   wallPaper?: CanvasImageSource | null;
   matDepth?: 0 | 1 | 2;
   matColor?: string | null;
+  matNone?: boolean;
+  light?: HangLight;
   wallEl?: HTMLElement | null;
   /** Rows in the hang. Above 1, the export keeps the stack's own proportion. */
   rows?: number;
@@ -1278,7 +1466,21 @@ async function captureHangVideo(opts: {
         [Symbol.asyncIterator]();
     });
 
-    paintHang(ctx, layout, pieces, feeds.map((f) => f.still), wallColor, frameTone, wallPaper, fit, matColor);
+    const grain = await loadGrain();
+    paintHang(
+      ctx,
+      layout,
+      pieces,
+      feeds.map((f) => f.still),
+      wallColor,
+      frameTone,
+      wallPaper,
+      fit,
+      matColor,
+      opts.light ?? 'gallery',
+      Boolean(opts.matNone),
+      grain,
+    );
     const plate = document.createElement('canvas');
     plate.width = canvas.width;
     plate.height = canvas.height;
@@ -1334,6 +1536,8 @@ export async function captureHang(opts: {
   wallPaper?: CanvasImageSource | null;
   matDepth?: 0 | 1 | 2;
   matColor?: string | null;
+  matNone?: boolean;
+  light?: HangLight;
   wallEl?: HTMLElement | null;
   /** Rows in the hang. Above 1, the export keeps the stack's own proportion. */
   rows?: number;
@@ -1393,7 +1597,21 @@ export async function captureHang(opts: {
     if (!src) throw new Error(`Could not load ${piece.work.title}. Try Save again.`);
     sources.push(src);
   }
-  paintHang(ctx, layout, pieces, sources, wallColor, frameTone, wallPaper, fit, matColor);
+  const grain = await loadGrain();
+  paintHang(
+    ctx,
+    layout,
+    pieces,
+    sources,
+    wallColor,
+    frameTone,
+    wallPaper,
+    fit,
+    matColor,
+    opts.light ?? 'gallery',
+    Boolean(opts.matNone),
+    grain,
+  );
 
   const blob = await new Promise<Blob>((resolve, reject) => {
     const timer = window.setTimeout(

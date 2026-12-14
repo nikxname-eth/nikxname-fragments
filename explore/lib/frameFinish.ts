@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-export type FrameTone = 'dark' | 'med' | 'light' | 'silver' | 'gold';
+export type FrameTone = 'dark' | 'med' | 'light' | 'silver' | 'gold' | 'bronze' | 'float';
 
 type NeutralTone = 'dark' | 'med' | 'light';
 
@@ -16,17 +16,17 @@ export type FrameFinish = {
 
 const BASE: Record<FrameTone, FrameFinish> = {
   dark: {
-    shadow: 'rgba(0,0,0,0.38)',
+    shadow: 'rgba(0,0,0,0.40)',
     metal: [
-      [0, '#3a3c40'],
-      [0.22, '#26282c'],
-      [0.55, '#18191c'],
-      [0.82, '#101114'],
-      [1, '#0a0a0c'],
+      [0, '#363a3f'],
+      [0.22, '#2e3236'],
+      [0.55, '#26292d'],
+      [0.82, '#1c1f22'],
+      [1, '#131518'],
     ],
-    edge: 'rgba(255,255,255,0.08)',
-    highlight: 'rgba(255,255,255,0.1)',
-    shade: 'rgba(0,0,0,0.5)',
+    edge: '#131518',
+    highlight: '#555b62',
+    shade: 'rgba(19,21,24,0.5)',
     mat: '#0c0c0e',
     well: '#050506',
   },
@@ -89,6 +89,35 @@ const BASE: Record<FrameTone, FrameFinish> = {
     shade: 'rgba(70,40,12,0.42)',
     mat: '#f6f1e8',
     well: '#e7dcc8',
+  },
+  /** Oil-rubbed satin bronze. Olive-brown, kept apart from the red works. */
+  bronze: {
+    shadow: 'rgba(43,33,24,0.24)',
+    metal: [
+      [0, '#7A6044'],
+      [0.28, '#6A533B'],
+      [0.58, '#5A4632'],
+      [0.82, '#423425'],
+      [1, '#2B2118'],
+    ],
+    edge: 'rgba(43,33,24,0.4)',
+    highlight: 'rgba(160,134,97,0.5)',
+    shade: 'rgba(43,33,24,0.42)',
+    mat: '#f6f1e8',
+    well: '#e7dcc8',
+  },
+  /** No moulding. The mat carries the edge. These stops are never painted. */
+  float: {
+    shadow: 'rgba(10,6,8,0.22)',
+    metal: [
+      [0, '#000000'],
+      [1, '#000000'],
+    ],
+    edge: 'transparent',
+    highlight: 'transparent',
+    shade: 'transparent',
+    mat: '#f6f3ec',
+    well: '#f6f3ec',
   },
 };
 
@@ -199,8 +228,8 @@ function withBevel(
   });
 }
 
-/** Silver and gold keep their colour. They only step lighter or darker when the wall is the same value. */
-function preciousFinish(tone: 'silver' | 'gold', wallHex?: string): FrameFinish {
+/** Silver, gold, and bronze keep their colour. They only step lighter or darker when the wall is the same value. */
+function preciousFinish(tone: 'silver' | 'gold' | 'bronze', wallHex?: string): FrameFinish {
   const base = BASE[tone];
   const wall = wallHex ? parseHex(wallHex) : null;
   const wallL = wall ? lum(wall) : 0.3;
@@ -219,19 +248,41 @@ function preciousFinish(tone: 'silver' | 'gold', wallHex?: string): FrameFinish 
   const scaled = metals.map(
     (rgb) => rgb.map((c) => Math.max(0, Math.min(255, c * factor))) as [number, number, number],
   );
-  const shaped = tone === 'gold' ? withBevel(scaled, 0.14) : scaled;
+  const shaped = tone === 'silver' ? scaled : withBevel(scaled, 0.14);
   return {
     ...base,
     metal: base.metal.map(([stop], i) => [stop, toHex(shaped[i])]),
   };
 }
 
+const DARK_DEEP: FrameFinish['metal'] = [
+  [0, '#303438'],
+  [0.22, '#292c30'],
+  [0.55, '#222529'],
+  [0.82, '#1a1d20'],
+  [1, '#131518'],
+];
+
+/** Gunmetal. Never pushed lighter. Walls at or below #282c32 use the deeper set. */
+function darkFinish(wallHex?: string): FrameFinish {
+  const wall = wallHex ? parseHex(wallHex) : null;
+  const limit = parseHex('#282c32');
+  if (!wall || !limit || lum(wall) > lum(limit)) return BASE.dark;
+  return {
+    ...BASE.dark,
+    metal: DARK_DEEP,
+    highlight: 'rgba(74,79,85,0.7)',
+  };
+}
+
 /** Moulding stays at least ~30% luminance away from the wall, with the bevel intact. */
 export function contrastFinish(tone: FrameTone, wallHex?: string): FrameFinish {
-  if (tone === 'silver' || tone === 'gold') return preciousFinish(tone, wallHex);
+  if (tone === 'float') return BASE.float;
+  if (tone === 'silver' || tone === 'gold' || tone === 'bronze') return preciousFinish(tone, wallHex);
+  if (tone === 'dark') return darkFinish(wallHex);
   const base = BASE[tone];
   const wall = wallHex ? parseHex(wallHex) : null;
-  const wallL = wall ? lum(wall) : tone === 'dark' ? 0.55 : 0.12;
+  const wallL = wall ? lum(wall) : 0.12;
   const metals = base.metal.map(([, c]) => parseHex(c) || ([16, 16, 18] as [number, number, number]));
   const mean: [number, number, number] = [
     metals.reduce((n, m) => n + m[0], 0) / metals.length,
@@ -253,6 +304,15 @@ export function contrastFinish(tone: FrameTone, wallHex?: string): FrameFinish {
 }
 
 export function frameCssVars(wallHex: string, tone: FrameTone): CSSProperties {
+  if (tone === 'float') {
+    return {
+      ['--frame-metal' as string]: 'none',
+      ['--frame-edge' as string]: 'transparent',
+      ['--frame-hi' as string]: 'transparent',
+      ['--frame-shade' as string]: 'transparent',
+      ['--frame-mat' as string]: BASE.float.mat,
+    };
+  }
   const f = contrastFinish(tone, wallHex);
   const grad = f.metal.map(([s, c]) => `${c} ${Math.round(s * 100)}%`).join(', ');
   return {
