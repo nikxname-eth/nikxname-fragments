@@ -11,6 +11,7 @@ export const PAPER_IDS = [
   'klein',
   'wine',
   'lacquer',
+  'gallery-green',
 ] as const;
 
 export type GardenWall = {
@@ -19,7 +20,7 @@ export type GardenWall = {
   workIds: string[];
   wall: string;
   paper: (typeof PAPER_IDS)[number] | null;
-  frame: 'dark' | 'med' | 'light' | 'silver' | 'gold';
+  frame: 'dark' | 'med' | 'light' | 'silver' | 'gold' | 'bronze' | 'float';
   hang: number;
 };
 
@@ -75,7 +76,7 @@ export function parseGardenWalls(
     }
     const paper = paperRaw as GardenWall['paper'];
     const frame = row.frame;
-    if (frame !== 'dark' && frame !== 'med' && frame !== 'light' && frame !== 'silver' && frame !== 'gold') {
+    if (frame !== 'dark' && frame !== 'med' && frame !== 'light' && frame !== 'silver' && frame !== 'gold' && frame !== 'bronze' && frame !== 'float') {
       return { ok: false, error: 'invalid' };
     }
     const hang = Math.round(Number(row.hang) * 100) / 100;
