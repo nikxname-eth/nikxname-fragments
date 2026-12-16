@@ -1,0 +1,285 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ExploreWork } from '../config/catalog';
+import { catalogueThumbUrl } from '../lib/mediaUrl';
+import { cleanContact, shortWallet } from '../lib/printRoom';
+
+type InboxRow = {
+  key: string;
+  address?: string;
+  contract?: string;
+  tokenId?: string | number;
+  workTitle?: string;
+  note?: string;
+  contactType?: string;
+  contact?: string;
+  receivedAt?: string;
+  status?: string;
+};
+
+function statusLabel(status: string | undefined): string {
+  if (!status || status === 'pending' || status === 'new') return 'new';
+  return status;
+}
+
+function findWork(works: ExploreWork[], contract: string | undefined, tokenId: string | number | undefined): ExploreWork | undefined {
+  if (!contract || tokenId == null) return undefined;
+  const addr = contract.toLowerCase();
+  let n: number;
+  try {
+    n = Number(BigInt(tokenId));
+  } catch {
+    return undefined;
+  }
+  return works.find((work) => {
+    if ((work.contractAddress || '').toLowerCase() !== addr) return false;
+    if (work.tokenId === n) return true;
+    return Array.isArray(work.tokenIds) && work.tokenIds.includes(n);
+  });
+}
+
+function contactLink(type: string | undefined, value: string | undefined): { href: string; text: string } | null {
+  const cleaned = cleanContact(type, value);
+  if (!cleaned) return null;
+  if (cleaned.contactType === 'email') {
+    if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(cleaned.contact)) return null;
+    return { href: `mailto:${cleaned.contact}`, text: cleaned.contact };
+  }
+  return { href: `https://x.com/${cleaned.contact}`, text: `@${cleaned.contact}` };
+}
+
+function receivedLabel(iso: string | undefined): string {
+  if (!iso) return '';
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return '';
+  return new Date(at).toLocaleString();
+}
+
+export function PrintInbox({ works }: { works: ExploreWork[] }) {
+  const [rows, setRows] = useState<InboxRow[] | null>(null);
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const openRef = useRef(false);
+  const readSent = useRef(new Set<string>());
+
+  const markRead = (list: InboxRow[]) => {
+    if (!openRef.current) return;
+    const path = location.pathname;
+    for (const row of list) {
+      if (row.status !== 'new' && row.status !== 'pending') continue;
+      if (readSent.current.has(row.key)) continue;
+      readSent.current.add(row.key);
+      void fetch('/api/print-inbox', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Field-Path': path },
+        body: JSON.stringify({ key: row.key, status: 'read' }),
+      })
+        .then((res) => {
+          if (!res.ok) throw new Error('read');
+          setRows((prev) =>
+            prev?.map((item) =>
+              item.key === row.key && (item.status === 'new' || item.status === 'pending')
+                ? { ...item, status: 'read' }
+                : item,
+            ) || prev,
+          );
+        })
+        .catch(() => {
+          readSent.current.delete(row.key);
+        });
+    }
+  };
+
+  useEffect(() => {
+    let stop = false;
+    const load = () => {
+      const path = location.pathname;
+      void fetch('/api/print-inbox', { headers: { 'X-Field-Path': path }, cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error('inbox'))))
+        .then((data: { ok?: boolean; requests?: InboxRow[] }) => {
+          if (stop || !data?.ok || !Array.isArray(data.requests)) return;
+          const next = [...data.requests].sort((a, b) =>
+            String(b.receivedAt || '').localeCompare(String(a.receivedAt || '')),
+          );
+          setRows(next);
+          markRead(next);
+        })
+        .catch(() => {
+          if (!stop) setRows((prev) => prev);
+        });
+    };
+    load();
+    window.addEventListener('focus', load);
+    return () => {
+      stop = true;
+      window.removeEventListener('focus', load);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      openRef.current = false;
+      setOpen(false);
+      setConfirming(null);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [open]);
+
+  const fresh = (rows || []).filter((row) => row.status === 'new' || row.status === 'pending').length;
+
+  const openPanel = () => {
+    openRef.current = true;
+    setOpen(true);
+    if (rows) markRead(rows);
+  };
+
+  const closePanel = () => {
+    openRef.current = false;
+    setOpen(false);
+    setConfirming(null);
+    buttonRef.current?.focus();
+  };
+
+  const setStatus = async (key: string, status: 'replied' | 'declined' | 'printed') => {
+    setBusyKey(key);
+    try {
+      const res = await fetch('/api/print-inbox', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Field-Path': location.pathname },
+        body: JSON.stringify({ key, status }),
+      });
+      const data = (await res.json()) as { ok?: boolean };
+      if (!data.ok) return;
+      setRows((prev) => prev?.map((item) => (item.key === key ? { ...item, status } : item)) || prev);
+      setConfirming(null);
+    } catch {
+      /* The row stays as it was. */
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="ex-arrange-auto ex-print-mail"
+        aria-label="Requests"
+        onClick={openPanel}
+      >
+        <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <rect x="1.25" y="2.5" width="9.5" height="7" rx="0.6" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M1.5 3.1 6 6.6l4.5-3.5" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        {fresh > 0 ? <span className="ex-print-badge">{fresh}</span> : null}
+      </button>
+      {open ? (
+        <div className="ex-observe-room" role="dialog" aria-modal="true" aria-label="Requests">
+          <header>
+            <p>Requests</p>
+            <button
+              ref={closeRef}
+              type="button"
+              className="ex-theatre-btn icon ghost ex-print-hit"
+              onClick={closePanel}
+              aria-label="Close"
+            >
+              ✕
+            </button>
+          </header>
+          <div className="ex-print-list">
+            {rows && rows.length === 0 ? <p className="ex-theatre-statement-body">No requests yet.</p> : null}
+            {rows?.map((row) => {
+              const work = findWork(works, row.contract, row.tokenId);
+              const thumb = work ? catalogueThumbUrl(work.coverUrl || work.originCoverUrl, 160) : '';
+              const link = contactLink(row.contactType, row.contact);
+              const label = statusLabel(row.status);
+              return (
+                <article className="ex-print-row" key={row.key}>
+                  <div className="ex-print-work">
+                    {thumb ? <img className="ex-print-still" src={thumb} alt="" /> : null}
+                    <h2 className="ex-theatre-panel-title">{row.workTitle || work?.title || 'Work'}</h2>
+                  </div>
+                  <p className="ex-theatre-panel-meta-line">{row.address ? shortWallet(row.address) : ''}</p>
+                  <p className="ex-theatre-statement-body">
+                    {row.contactType === 'x' ? 'X' : 'Email'}
+                    {' · '}
+                    {link ? (
+                      <a href={link.href} target="_blank" rel="noopener noreferrer">
+                        {link.text}
+                      </a>
+                    ) : (
+                      row.contact || ''
+                    )}
+                  </p>
+                  {row.note ? <p className="ex-print-note">{row.note}</p> : null}
+                  <p className="ex-theatre-panel-meta-line">
+                    {receivedLabel(row.receivedAt)}
+                    {label ? ` · ${label}` : ''}
+                  </p>
+                  {confirming === row.key ? (
+                    <div className="ex-print-actions">
+                      <p className="ex-theatre-statement-body">Mark as printed? This closes the work for everyone.</p>
+                      <button
+                        type="button"
+                        className="ex-theatre-btn ex-print-hit"
+                        disabled={busyKey === row.key}
+                        onClick={() => void setStatus(row.key, 'printed')}
+                      >
+                        Yes, printed
+                      </button>
+                      <button
+                        type="button"
+                        className="ex-theatre-btn ghost ex-print-hit"
+                        onClick={() => setConfirming(null)}
+                      >
+                        Not yet
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="ex-print-actions">
+                      <button
+                        type="button"
+                        className="ex-theatre-btn ex-print-hit"
+                        disabled={busyKey === row.key}
+                        onClick={() => void setStatus(row.key, 'replied')}
+                      >
+                        Replied
+                      </button>
+                      <button
+                        type="button"
+                        className="ex-theatre-btn ex-print-hit"
+                        disabled={busyKey === row.key}
+                        onClick={() => void setStatus(row.key, 'declined')}
+                      >
+                        Declined
+                      </button>
+                      <button
+                        type="button"
+                        className="ex-theatre-btn ex-print-hit"
+                        disabled={busyKey === row.key}
+                        onClick={() => setConfirming(row.key)}
+                      >
+                        Mark as printed
+                      </button>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

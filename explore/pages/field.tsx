@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Head from 'next/head';
 import { ArrangeWall } from '../components/ArrangeWall';
+import { PrintInbox } from '../components/PrintInbox';
 import { exploreCatalogue } from '../lib/gardenWorks';
 import { useAfterglowUnlocked, useReleaseTick } from '../lib/afterglowLock';
 
@@ -38,6 +39,7 @@ export default function FieldPage() {
         closeLabel="New"
         onClose={() => setEpoch((n) => n + 1)}
       />
+      <PrintInbox works={catalogue} />
     </>
   );
 }

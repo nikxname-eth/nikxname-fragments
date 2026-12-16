@@ -6,6 +6,7 @@ import { collectorFor, isAtelierAdmin, type CollectorProfile } from '../lib/coll
 import { editionIdentity } from '../lib/editionIdentity';
 import { useAfterglowUnlocked, useReleaseTick } from '../lib/afterglowLock';
 import { asTheatreWork, exploreCatalogue, matchWork, type GardenToken } from '../lib/gardenWorks';
+import { isPrintEligible, isPrintRoomWallet } from '../lib/printRoom';
 import { WorkStage } from '../components/WorkStage';
 import { ArrangeWall, paperStyle, WALL_PAPERS, type KeptWallDraft } from '../components/ArrangeWall';
 import { CatalogueBook } from '../components/CatalogueBook';
@@ -632,6 +633,25 @@ export default function GardenPage() {
   const gardenG = gardenLink.trim().toLowerCase() || (gardenWallet ? gardenWallet.toLowerCase() : '');
   const ownerHere =
     !!wallet && !viewOnly && !!gardenWallet && wallet.toLowerCase() === gardenWallet.toLowerCase();
+  const printRequest = useMemo(() => {
+    if (!ownerHere || !wallet || !isPrintRoomWallet(wallet) || !selected?.contractAddress || selected.tokenId == null) {
+      return undefined;
+    }
+    const contract = selected.contractAddress.toLowerCase();
+    const tokenId = String(selected.tokenId);
+    const held = (payload?.beds || []).some((bed) =>
+      bed.tokens.some((token) => {
+        if (token.contract.toLowerCase() !== contract) return false;
+        try {
+          return BigInt(token.tokenId) === BigInt(tokenId);
+        } catch {
+          return false;
+        }
+      }),
+    );
+    if (!held || !isPrintEligible(contract, tokenId)) return undefined;
+    return { address: wallet.toLowerCase(), contract, tokenId };
+  }, [ownerHere, wallet, selected, payload]);
   const carryForG = carryState && carryState.g === gardenG ? carryState : null;
   const carryEligible =
     uiReady && !!gardenG && !!carryForG && !appMode && !carryForG.off && (ownerHere || carryForG.visit);
@@ -2004,6 +2024,7 @@ export default function GardenPage() {
             works={theatreList}
             onClose={() => setSelected(null)}
             onNavigate={setSelected}
+            printRequest={printRequest}
           />
         )}
       </AnimatePresence>

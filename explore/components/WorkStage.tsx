@@ -26,6 +26,7 @@ import {
 import { hangStill } from './OnesCollection';
 import { consumeVoicesSet, voicesPanelLabel, voicesPanelRank } from '../lib/voicesWorks';
 import { CanvasLook } from './CanvasLook';
+import { PrintSheet, type PrintRequestOffer } from './PrintRequest';
 import { SquaresIcon, TriptychSet } from './TriptychSet';
 import { OutArrow, WayArrow } from './Marks';
 import { SitLine } from './SitLine';
@@ -39,6 +40,8 @@ type Props = {
   onSeriesShift?: (seriesId: SeriesId) => void;
   /** Random work from archive - lives inside Theatre only */
   onRandom?: () => void;
+  /** Set only by the Garden, and only for a printable still in that wallet. */
+  printRequest?: PrintRequestOffer;
 };
 
 const THEATRE_SERIES = SERIES.filter((s) => s.id !== 'market').map((s) => s.id);
@@ -60,6 +63,7 @@ export function WorkStage({
   onNavigate,
   onSeriesShift,
   onRandom,
+  printRequest,
 }: Props) {
   const series = work ? getSeriesById(work.seriesId) : undefined;
   const seriesLabel = series?.label ?? work?.collectionLabel ?? 'Collection';
@@ -110,6 +114,11 @@ export function WorkStage({
     : undefined;
 
   const [panelOpen, setPanelOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
+  const printBtnRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    setPrintOpen(false);
+  }, [work?.id]);
   const [descOpen, setDescOpen] = useState(false);
   const [chainOpen, setChainOpen] = useState(false);
   const [mediaReady, setMediaReady] = useState(false);
@@ -457,7 +466,11 @@ export function WorkStage({
         return;
       }
       if (event.key === 'Escape') {
-        if (observeOpen) {
+        if (printOpen) {
+          event.preventDefault();
+          setPrintOpen(false);
+          printBtnRef.current?.focus();
+        } else if (observeOpen) {
           event.preventDefault();
           setObserveOpen(false);
         } else if (magnifyOn || scale > 1) {
@@ -519,6 +532,7 @@ export function WorkStage({
     magnifyOn,
     scale,
     observeOpen,
+    printOpen,
   ]);
 
   const loadHiStill = useCallback(() => {
@@ -1252,6 +1266,20 @@ export function WorkStage({
                   </p>
                 )}
 
+                {printRequest ? (
+                  <div className="ex-print-offer">
+                    <p className="ex-theatre-panel-meta-line">This work can be printed.. for you alone.</p>
+                    <button
+                      ref={printBtnRef}
+                      type="button"
+                      className="ex-theatre-btn ex-print-hit"
+                      onClick={() => setPrintOpen(true)}
+                    >
+                      Request a print
+                    </button>
+                  </div>
+                ) : null}
+
                 <div className="ex-theatre-statement">
                   <p className="ex-theatre-statement-label">Artist note</p>
                   <p className="ex-theatre-statement-body">
@@ -1428,6 +1456,13 @@ export function WorkStage({
               </motion.aside>
             )}
           </AnimatePresence>
+
+          {printOpen && printRequest && work ? (
+            <PrintSheet work={work} request={printRequest} onClose={() => {
+              setPrintOpen(false);
+              printBtnRef.current?.focus();
+            }} />
+          ) : null}
 
           {observeOpen ? (
             <CanvasLook

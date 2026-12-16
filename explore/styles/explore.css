@@ -6896,3 +6896,38 @@ html.rd-dark .bo .ex-footer-copy,html.rd-dark .bo .ex-footer-links a{color:var(-
 @media (display-mode: standalone) and (min-width:761px){.ex-garden.is-looking .ex-nav{padding-top:env(safe-area-inset-top);height:calc(var(--nav-h) + env(safe-area-inset-top));min-height:calc(var(--nav-h) + env(safe-area-inset-top))}}
 .ex-garden-carry{margin-top:14px}
 .ex-garden-carry .ex-qr{margin-top:12px}
+
+.ex-print-hit{min-height:44px;min-width:44px;box-sizing:border-box}
+.ex-theatre-btn.ex-print-hit{min-height:44px}
+.ex-theatre-btn.icon.ex-print-hit{width:44px;height:44px}
+.ex-print-offer{margin:8px 0 2px}
+.ex-print-offer .ex-theatre-btn{display:inline-flex;align-items:center}
+.ex-print-sheet{
+  position:fixed;inset:0;z-index:130;
+  display:flex;align-items:center;justify-content:center;
+  padding:16px;background:rgba(3,3,6,0.72);
+}
+.ex-print-letter.ex-theatre-panel{
+  position:relative;right:auto;bottom:auto;z-index:1;
+  width:min(100% - 8px, 420px);max-height:min(86vh, 740px);
+}
+.ex-print-work{display:flex;align-items:center;gap:12px;margin:0 0 12px}
+.ex-print-still{
+  width:72px;height:96px;flex:0 0 auto;object-fit:contain;object-position:center;display:block;
+}
+.ex-print-picks,.ex-print-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
+.ex-print-picks .is-on,.ex-print-actions .is-on{opacity:1;border-color:rgba(196,164,132,0.55);color:var(--rose-gold)}
+.ex-print-mail{
+  position:fixed;right:16px;top:50%;transform:translateY(-50%);z-index:99;
+  width:44px;height:44px;min-width:44px;min-height:44px;
+}
+.ex-print-mail svg{width:12px;height:12px;display:block}
+.ex-print-badge{
+  position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;
+  border-radius:999px;background:var(--rose-gold);color:#1a120c;
+  font-family:var(--font);font-size:10px;line-height:16px;text-align:center;
+}
+.ex-print-list{flex:1 1 auto;min-height:0;overflow:auto;padding:16px 16px 32px}
+.ex-print-row{padding:16px 0;border-bottom:1px solid var(--border)}
+.ex-print-note{white-space:pre-wrap;font-style:italic;font-size:14px;line-height:1.55;color:var(--cream-read)}
+.ex-print-row a{color:var(--rose-gold);text-decoration:none}
