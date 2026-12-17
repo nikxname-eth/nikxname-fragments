@@ -185,10 +185,8 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
     </button>
   );
 
-  return (
-    <>
-      {slot ? createPortal(mailButton, slot) : null}
-      {open ? (
+  const fullscreenHost = slot?.closest('.ex-arrange') ?? null;
+  const dialog = (
         <div className="ex-observe-room" role="dialog" aria-modal="true" aria-label="Requests">
           <header>
             <p>Requests</p>
@@ -284,7 +282,12 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
             })}
           </div>
         </div>
-      ) : null}
+  );
+
+  return (
+    <>
+      {slot ? createPortal(mailButton, slot) : null}
+      {open ? (fullscreenHost ? createPortal(dialog, fullscreenHost) : dialog) : null}
     </>
   );
 }
