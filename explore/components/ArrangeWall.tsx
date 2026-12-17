@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { getBlossomCanvasWork, type ExploreWork } from '../config/catalog';
 import {
@@ -395,6 +395,8 @@ type Props = {
   sparse?: boolean;
   /** Device pictures in the catalogue drawer. Off everywhere except the private desk. */
   uploads?: boolean;
+  /** Rendered after Sit. Omitted everywhere except the private desk. */
+  headerExtra?: ReactNode;
 };
 
 function workHangsMotion(work: ExploreWork | null | undefined): boolean {
@@ -736,6 +738,7 @@ export function ArrangeWall({
   closeLabel = 'Close',
   sparse = false,
   uploads = false,
+  headerExtra,
 }: Props) {
   const [layoutId, setLayoutId] = useState(() => layoutFor(String(startFrames)).id);
   const hangLayout = layoutFor(layoutId);
@@ -1786,6 +1789,7 @@ export function ArrangeWall({
           >
             {sitting ? 'Sitting' : 'Sit'}
           </button>
+          {headerExtra}
           <span className="ex-arrange-sep ex-arrange-desk-only" aria-hidden>
             |
           </span>

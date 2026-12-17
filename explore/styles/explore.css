@@ -6917,15 +6917,23 @@ html.rd-dark .bo .ex-footer-copy,html.rd-dark .bo .ex-footer-links a{color:var(-
 }
 .ex-print-picks,.ex-print-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0}
 .ex-print-picks .is-on,.ex-print-actions .is-on{opacity:1;border-color:rgba(196,164,132,0.55);color:var(--rose-gold)}
+.ex-print-mail-slot{display:contents}
 .ex-print-mail{
-  position:fixed;right:16px;top:50%;transform:translateY(-50%);z-index:99;
-  width:44px;height:44px;min-width:44px;min-height:44px;
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  width:32px;height:32px;min-width:32px;min-height:32px;padding:0;flex:0 0 auto;
+  border:none;border-radius:0;background:none;box-shadow:none;
+  color:rgba(246,240,232,.92);cursor:pointer;
+  appearance:none;-webkit-appearance:none;
 }
-.ex-print-mail svg{width:12px;height:12px;display:block}
+.ex-print-mail::before{
+  content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);
+}
+.ex-print-mail svg{width:16px;height:16px;display:block}
 .ex-print-badge{
-  position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;
+  position:absolute;top:1px;right:1px;min-width:16px;height:16px;padding:0 4px;
   border-radius:999px;background:var(--rose-gold);color:#1a120c;
   font-family:var(--font);font-size:10px;line-height:16px;text-align:center;
+  pointer-events:none;
 }
 .ex-print-list{flex:1 1 auto;min-height:0;overflow:auto;padding:16px 16px 32px}
 .ex-print-row{padding:16px 0;border-bottom:1px solid var(--border)}

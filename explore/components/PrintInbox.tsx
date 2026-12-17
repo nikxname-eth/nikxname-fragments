@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ExploreWork } from '../config/catalog';
 import { catalogueThumbUrl } from '../lib/mediaUrl';
 import { cleanContact, shortWallet } from '../lib/printRoom';
@@ -54,7 +55,7 @@ function receivedLabel(iso: string | undefined): string {
   return new Date(at).toLocaleString();
 }
 
-export function PrintInbox({ works }: { works: ExploreWork[] }) {
+export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLElement | null }) {
   const [rows, setRows] = useState<InboxRow[] | null>(null);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -168,21 +169,25 @@ export function PrintInbox({ works }: { works: ExploreWork[] }) {
     }
   };
 
+  const mailButton = (
+    <button
+      ref={buttonRef}
+      type="button"
+      className="ex-print-mail"
+      aria-label="Requests"
+      onClick={openPanel}
+    >
+      <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+        <rect x="1.25" y="2.5" width="9.5" height="7" rx="0.6" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M1.5 3.1 6 6.6l4.5-3.5" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      {fresh > 0 ? <span className="ex-print-badge">{fresh}</span> : null}
+    </button>
+  );
+
   return (
     <>
-      <button
-        ref={buttonRef}
-        type="button"
-        className="ex-arrange-auto ex-print-mail"
-        aria-label="Requests"
-        onClick={openPanel}
-      >
-        <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
-          <rect x="1.25" y="2.5" width="9.5" height="7" rx="0.6" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M1.5 3.1 6 6.6l4.5-3.5" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        {fresh > 0 ? <span className="ex-print-badge">{fresh}</span> : null}
-      </button>
+      {slot ? createPortal(mailButton, slot) : null}
       {open ? (
         <div className="ex-observe-room" role="dialog" aria-modal="true" aria-label="Requests">
           <header>

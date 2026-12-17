@@ -12,6 +12,7 @@ export default function FieldPage() {
   const catalogue = useMemo(() => exploreCatalogue(), [afterglowOpen, releaseTick]);
   const [epoch, setEpoch] = useState(0);
   const [manifestHref, setManifestHref] = useState('');
+  const [mailSlot, setMailSlot] = useState<HTMLSpanElement | null>(null);
 
   useEffect(() => {
     setManifestHref('/api/field-manifest?p=' + encodeURIComponent(location.pathname));
@@ -38,8 +39,16 @@ export default function FieldPage() {
         uploads
         closeLabel="New"
         onClose={() => setEpoch((n) => n + 1)}
+        headerExtra={
+          <>
+            <span className="ex-arrange-sep" aria-hidden="true">
+              |
+            </span>
+            <span className="ex-print-mail-slot" ref={setMailSlot} />
+          </>
+        }
       />
-      <PrintInbox works={catalogue} />
+      <PrintInbox works={catalogue} slot={mailSlot} />
     </>
   );
 }
