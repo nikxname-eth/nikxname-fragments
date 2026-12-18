@@ -60,7 +60,7 @@ const HEADS = {
 };
 
 const SEEN_KEY = 'field-market-seen';
-const CACHE_KEY = 'field-market-feed';
+const CACHE_KEY = 'field-market-feed-2';
 const DAY = 24 * 60 * 60 * 1000;
 const WINDOW = 30 * DAY;
 const STUDIO = ARTIST_MINT_WALLET.toLowerCase();
@@ -519,24 +519,30 @@ async function buildItems(env: Env, origin: string, openseaKey: string): Promise
   let works: Work[] = [];
   let studio = false;
   let chains: Array<'ethereum' | 'base'> = ['ethereum'];
-  if (kv) {
-    try {
-      const desk = await loadDesk(env, origin);
-      works = desk.works;
-      studio = desk.ok;
-      const ready = desk.ok ? desk.chainReady : (await readFlags(kv)).chainReady;
-      chains = ready.map(chainOf).includes('base') ? ['ethereum', 'base'] : ['ethereum'];
-      if (desk.ok) {
-        try {
-          await addStudioOffers(kv, works, offers);
-          await addStudioSales(kv, works, sales);
-        } catch {
-          studio = false;
-        }
+  try {
+    const desk = await loadDesk(env, origin);
+    works = desk.works;
+    studio = desk.ok;
+    const ready = desk.chainReady.length
+      ? desk.chainReady
+      : kv
+        ? (await readFlags(kv)).chainReady
+        : ['ethereum', 'base'];
+    chains = ready.map(chainOf).includes('base') ? ['ethereum', 'base'] : ['ethereum'];
+    if (kv && desk.ok) {
+      try {
+        await addStudioOffers(kv, works, offers);
+      } catch {
+        /* The desk list still stands. */
       }
-    } catch {
-      studio = false;
+      try {
+        await addStudioSales(kv, works, sales);
+      } catch {
+        /* A sale with no readable time is left out. */
+      }
     }
+  } catch {
+    studio = false;
   }
   if (openseaKey) {
     try {
