@@ -17,6 +17,31 @@ type InboxRow = {
   status?: string;
 };
 
+type MarketItem = {
+  id: string;
+  kind?: string;
+  source?: string;
+  title?: string;
+  thumb?: string;
+  price?: string;
+  currency?: string;
+  wallet?: string;
+  at?: string;
+  href?: string;
+  isNew?: boolean;
+};
+
+function marketKind(item: MarketItem): string {
+  const kind = item.kind === 'offer' ? 'Offer' : 'Sale';
+  const source = item.source === 'marche' ? 'Marché' : 'OpenSea';
+  return `${kind} · ${source}`;
+}
+
+function seaHref(href: string | undefined): string {
+  if (!href || !href.startsWith('https://opensea.io/item/')) return '';
+  return href;
+}
+
 function statusLabel(status: string | undefined): string {
   if (!status || status === 'pending' || status === 'new') return 'new';
   return status;
@@ -58,12 +83,18 @@ function receivedLabel(iso: string | undefined): string {
 export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLElement | null }) {
   const [rows, setRows] = useState<InboxRow[] | null>(null);
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<'requests' | 'market'>('requests');
+  const [market, setMarket] = useState<MarketItem[] | null>(null);
+  const [marketNew, setMarketNew] = useState(0);
+  const [marketError, setMarketError] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const openRef = useRef(false);
   const readSent = useRef(new Set<string>());
+  const seenGen = useRef(0);
+  const loadGen = useRef(0);
 
   const markRead = (list: InboxRow[]) => {
     if (!openRef.current) return;
@@ -111,11 +142,37 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
           if (!stop) setRows((prev) => prev);
         });
     };
+    const loadMarket = () => {
+      const path = location.pathname;
+      const gen = ++loadGen.current;
+      const seenAtStart = seenGen.current;
+      void fetch('/api/field-market', { headers: { 'X-Field-Path': path }, cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error('market'))))
+        .then((data: { ok?: boolean; items?: MarketItem[]; newCount?: number }) => {
+          if (stop || gen !== loadGen.current) return;
+          if (!data?.ok || !Array.isArray(data.items)) {
+            setMarketError(true);
+            return;
+          }
+          const opened = seenGen.current !== seenAtStart;
+          setMarket(opened ? data.items.map((item) => ({ ...item, isNew: false })) : data.items);
+          setMarketError(false);
+          if (!opened) setMarketNew(typeof data.newCount === 'number' ? data.newCount : 0);
+        })
+        .catch(() => {
+          if (!stop && gen === loadGen.current) setMarketError(true);
+        });
+    };
     load();
-    window.addEventListener('focus', load);
+    loadMarket();
+    const onFocus = () => {
+      load();
+      loadMarket();
+    };
+    window.addEventListener('focus', onFocus);
     return () => {
       stop = true;
-      window.removeEventListener('focus', load);
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 
@@ -136,9 +193,11 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
   }, [open]);
 
   const fresh = (rows || []).filter((row) => row.status === 'new' || row.status === 'pending').length;
+  const badge = fresh + marketNew;
 
   const openPanel = () => {
     openRef.current = true;
+    setTab('requests');
     setOpen(true);
     if (rows) markRead(rows);
   };
@@ -146,8 +205,23 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
   const closePanel = () => {
     openRef.current = false;
     setOpen(false);
+    setTab('requests');
     setConfirming(null);
     buttonRef.current?.focus();
+  };
+
+  const openMarket = () => {
+    setTab('market');
+    seenGen.current += 1;
+    setMarketNew(0);
+    setMarket((prev) => prev?.map((item) => ({ ...item, isNew: false })) || prev);
+    void fetch('/api/field-market', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Field-Path': location.pathname },
+      body: JSON.stringify({ seen: true }),
+    }).catch(() => {
+      /* The list stays. The next open can mark it seen. */
+    });
   };
 
   const setStatus = async (key: string, status: 'replied' | 'declined' | 'printed') => {
@@ -181,7 +255,7 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
         <rect x="1.25" y="2.5" width="9.5" height="7" rx="0.6" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M1.5 3.1 6 6.6l4.5-3.5" stroke="currentColor" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      {fresh > 0 ? <span className="ex-print-badge">{fresh}</span> : null}
+      {badge > 0 ? <span className="ex-print-badge">{badge}</span> : null}
     </button>
   );
 
@@ -189,7 +263,26 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
   const dialog = (
         <div className="ex-observe-room" role="dialog" aria-modal="true" aria-label="Requests">
           <header>
-            <p>Requests</p>
+            <div className="ex-print-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                className={tab === 'requests' ? 'ex-print-tab is-on' : 'ex-print-tab'}
+                aria-selected={tab === 'requests'}
+                onClick={() => setTab('requests')}
+              >
+                Requests
+              </button>
+              <button
+                type="button"
+                role="tab"
+                className={tab === 'market' ? 'ex-print-tab is-on' : 'ex-print-tab'}
+                aria-selected={tab === 'market'}
+                onClick={openMarket}
+              >
+                Market
+              </button>
+            </div>
             <button
               ref={closeRef}
               type="button"
@@ -200,6 +293,41 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
               ✕
             </button>
           </header>
+          {tab === 'market' ? (
+          <div className="ex-print-list">
+            {marketError ? <p className="ex-theatre-statement-body">Market could not be read just now.</p> : null}
+            {!marketError && market && market.length === 0 ? (
+              <p className="ex-theatre-statement-body">No sales or offers yet.</p>
+            ) : null}
+            {!marketError && market?.map((item) => {
+              const thumb = item.thumb ? catalogueThumbUrl(item.thumb, 160) : '';
+              const href = seaHref(item.href);
+              const price = [item.price, item.currency].filter(Boolean).join(' ');
+              return (
+                <article className="ex-print-row" key={item.id}>
+                  <div className="ex-print-work">
+                    {thumb ? <img className="ex-print-still" src={thumb} alt="" /> : null}
+                    <h2 className="ex-theatre-panel-title">{item.title || 'Work'}</h2>
+                  </div>
+                  <p className="ex-theatre-panel-meta-line">
+                    {marketKind(item)}
+                    {item.isNew ? ' · New' : ''}
+                  </p>
+                  {price ? <p className="ex-theatre-panel-meta-line">{price}</p> : null}
+                  {item.wallet ? <p className="ex-theatre-panel-meta-line">{shortWallet(item.wallet)}</p> : null}
+                  <p className="ex-theatre-panel-meta-line">{receivedLabel(item.at)}</p>
+                  {href ? (
+                    <p className="ex-theatre-statement-body">
+                      <a href={href} target="_blank" rel="noopener noreferrer">
+                        View on OpenSea
+                      </a>
+                    </p>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
+          ) : (
           <div className="ex-print-list">
             {rows && rows.length === 0 ? <p className="ex-theatre-statement-body">No requests yet.</p> : null}
             {rows?.map((row) => {
@@ -281,6 +409,7 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
               );
             })}
           </div>
+          )}
         </div>
   );
 
