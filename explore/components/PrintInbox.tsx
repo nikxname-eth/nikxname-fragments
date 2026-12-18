@@ -155,7 +155,7 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
             return;
           }
           const opened = seenGen.current !== seenAtStart;
-          setMarket(opened ? data.items.map((item) => ({ ...item, isNew: false })) : data.items);
+          setMarket(data.items);
           setMarketError(false);
           if (!opened) setMarketNew(typeof data.newCount === 'number' ? data.newCount : 0);
         })
@@ -214,7 +214,6 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
     setTab('market');
     seenGen.current += 1;
     setMarketNew(0);
-    setMarket((prev) => prev?.map((item) => ({ ...item, isNew: false })) || prev);
     void fetch('/api/field-market', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Field-Path': location.pathname },
