@@ -189,7 +189,21 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
       buttonRef.current?.focus();
     };
     document.addEventListener('keydown', onKey, true);
-    return () => document.removeEventListener('keydown', onKey, true);
+    const onFs = () => {
+      if (document.fullscreenElement) return;
+      openRef.current = false;
+      setOpen(false);
+      setTab('requests');
+      setConfirming(null);
+      buttonRef.current?.focus();
+    };
+    document.addEventListener('fullscreenchange', onFs);
+    document.addEventListener('webkitfullscreenchange', onFs);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('fullscreenchange', onFs);
+      document.removeEventListener('webkitfullscreenchange', onFs);
+    };
   }, [open]);
 
   const fresh = (rows || []).filter((row) => row.status === 'new' || row.status === 'pending').length;

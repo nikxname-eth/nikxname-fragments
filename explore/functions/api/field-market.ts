@@ -12,6 +12,7 @@ import { ARTIST_MINT_WALLET } from '../../lib/collectors';
 import { KEYS, readFlags, readIndex, readOrder, type Kv } from '../../lib/marketKv';
 import type { StoredOrder } from '../../lib/marketTypes';
 import { publicClientFor } from '../../lib/seaport/client';
+import { onRequestGet as readDesk } from './market/desk';
 
 type Egg = Kv & {
   get(key: string, options?: { cacheTtl?: number }): Promise<string | null>;
@@ -23,7 +24,7 @@ type Egg = Kv & {
   }>;
 };
 
-type Env = { GARDEN_EGG?: Egg; FIELD_KEY?: string; OPENSEA_API_KEY?: string };
+type Env = { GARDEN_EGG?: Egg; FIELD_KEY?: string; OPENSEA_API_KEY?: string; RASTER_API_KEY?: string };
 
 type Item = {
   id: string;
@@ -59,7 +60,7 @@ const HEADS = {
 };
 
 const SEEN_KEY = 'field-market-seen';
-const CACHE_KEY = 'field-market-items';
+const CACHE_KEY = 'field-market-feed';
 const DAY = 24 * 60 * 60 * 1000;
 const WINDOW = 30 * DAY;
 const STUDIO = ARTIST_MINT_WALLET.toLowerCase();
@@ -179,18 +180,24 @@ function deskPayload(value: unknown): { works: Work[]; chainReady: string[] } | 
   };
 }
 
-async function loadDesk(kv: Egg, origin: string): Promise<{ ok: boolean; works: Work[]; chainReady: string[] }> {
-  try {
-    const raw = await kv.get(KEYS.desk, { cacheTtl: 0 });
-    if (raw) {
-      const parsed = deskPayload(JSON.parse(raw));
-      if (parsed) return { ok: true, ...parsed };
+async function loadDesk(env: Env, origin: string): Promise<{ ok: boolean; works: Work[]; chainReady: string[] }> {
+  const kv = env.GARDEN_EGG;
+  if (kv) {
+    try {
+      const raw = await kv.get(KEYS.desk, { cacheTtl: 0 });
+      if (raw) {
+        const parsed = deskPayload(JSON.parse(raw));
+        if (parsed) return { ok: true, ...parsed };
+      }
+    } catch {
+      /* The desk handler is the other read. */
     }
-  } catch {
-    /* The public desk is the other read. */
   }
   try {
-    const res = await fetch(new URL('/api/market/desk', origin), { headers: { accept: 'application/json' } });
+    const res = await readDesk({
+      request: new Request(new URL('/api/market/desk', origin).toString()),
+      env,
+    });
     if (!res.ok) return { ok: false, works: [], chainReady: [] };
     const parsed = deskPayload(await res.json());
     return parsed ? { ok: true, ...parsed } : { ok: false, works: [], chainReady: [] };
@@ -505,7 +512,8 @@ async function addOpenSeaOffers(key: string, works: Work[], offers: Map<string, 
   }
 }
 
-async function buildItems(kv: Egg | undefined, origin: string, openseaKey: string): Promise<{ items: Item[]; studio: boolean }> {
+async function buildItems(env: Env, origin: string, openseaKey: string): Promise<{ items: Item[]; studio: boolean }> {
+  const kv = env.GARDEN_EGG;
   const sales = new Map<string, Item>();
   const offers = new Map<string, Item>();
   let works: Work[] = [];
@@ -513,7 +521,7 @@ async function buildItems(kv: Egg | undefined, origin: string, openseaKey: strin
   let chains: Array<'ethereum' | 'base'> = ['ethereum'];
   if (kv) {
     try {
-      const desk = await loadDesk(kv, origin);
+      const desk = await loadDesk(env, origin);
       works = desk.works;
       studio = desk.ok;
       const ready = desk.ok ? desk.chainReady : (await readFlags(kv)).chainReady;
@@ -613,7 +621,7 @@ export const onRequest = async (context: { request: Request; env: Env }) => {
   try {
     let built: { items: Item[]; studio: boolean } | null = kv ? await readCached(kv) : null;
     if (!built) {
-      built = await buildItems(kv, new URL(context.request.url).origin, context.env.OPENSEA_API_KEY || '');
+      built = await buildItems(context.env, new URL(context.request.url).origin, context.env.OPENSEA_API_KEY || '');
       if (kv) {
         try {
           await kv.put(CACHE_KEY, JSON.stringify(built), { expirationTtl: 60 });
