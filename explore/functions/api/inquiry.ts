@@ -79,12 +79,17 @@ function notifyReady(env: Env): boolean {
   return Boolean(env.RESEND_API_KEY && env.PRINT_NOTIFY_FROM && recipient(env));
 }
 
+function hexOf(bytes: Uint8Array): string {
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0');
+  return hex;
+}
+
 async function rateKey(request: Request): Promise<string> {
   const ip = request.headers.get('CF-Connecting-IP') || '';
   const day = new Date().toISOString().slice(0, 10);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${ip}\n${day}`));
-  const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  return `inquiry-rl:${hex.slice(0, 32)}`;
+  return `inquiry-rl:${hexOf(new Uint8Array(digest)).slice(0, 32)}`;
 }
 
 async function ping(env: Env, record: InquiryRecord): Promise<void> {
@@ -169,6 +174,7 @@ export const onRequest = async (context: {
     count = raw ? Number(raw) : 0;
     if (!Number.isFinite(count) || count < 0) count = 0;
   } catch {
+    console.log('inquiry save: failed rate');
     return fail(LATER, 500);
   }
   if (count >= 5) return fail(WAIT, 429);
@@ -184,7 +190,9 @@ export const onRequest = async (context: {
   let stored = false;
   try {
     for (let attempt = 0; attempt < 4 && !stored; attempt++) {
-      const id = crypto.randomUUID().replace(/-/g, '').slice(0, 12);
+      const bytes = new Uint8Array(6);
+      crypto.getRandomValues(bytes);
+      const id = hexOf(bytes);
       const key = `inquiry:${createdAt}:${id}`;
       const existing = await kv.get(key, { cacheTtl: 0 });
       if (existing) continue;
@@ -192,6 +200,7 @@ export const onRequest = async (context: {
       stored = true;
     }
   } catch {
+    console.log('inquiry save: failed store');
     return fail(LATER, 500);
   }
   if (!stored) return fail(LATER, 500);
