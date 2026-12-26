@@ -106,7 +106,7 @@ export const onRequest = async (context: { request: Request; env: Env }) => {
 
     let seenMs = Number.NaN;
     try {
-      const raw = await kv.get(SEEN_KEY, { cacheTtl: 0 });
+      const raw = await kv.get(SEEN_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as { seenAt?: unknown };
         const ms = Date.parse(String(parsed.seenAt || ''));
@@ -120,7 +120,7 @@ export const onRequest = async (context: { request: Request; env: Env }) => {
     for (const id of names) {
       let raw: string | null = null;
       try {
-        raw = await kv.get(id, { cacheTtl: 0 });
+        raw = await kv.get(id);
       } catch {
         continue;
       }

@@ -170,7 +170,12 @@ export const onRequest = async (context: {
   let rl = '';
   try {
     rl = await rateKey(context.request);
-    const raw = await kv.get(rl, { cacheTtl: 0 });
+  } catch {
+    console.log('inquiry save: failed hash');
+    return fail(LATER, 500);
+  }
+  try {
+    const raw = await kv.get(rl);
     count = raw ? Number(raw) : 0;
     if (!Number.isFinite(count) || count < 0) count = 0;
   } catch {
@@ -194,7 +199,7 @@ export const onRequest = async (context: {
       crypto.getRandomValues(bytes);
       const id = hexOf(bytes);
       const key = `inquiry:${createdAt}:${id}`;
-      const existing = await kv.get(key, { cacheTtl: 0 });
+      const existing = await kv.get(key);
       if (existing) continue;
       await kv.put(key, JSON.stringify(record));
       stored = true;
