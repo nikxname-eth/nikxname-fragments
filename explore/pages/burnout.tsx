@@ -530,6 +530,7 @@ export default function BurnoutPage() {
             >
               X
             </a>
+            <a href="/inquiries">Inquiries</a>
             <CollectorFold />
           </div>
         </footer>

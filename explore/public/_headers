@@ -55,6 +55,14 @@
   X-Robots-Tag: noindex, nofollow, noarchive
   Cache-Control: private, no-store
 
+/field-dc73f833
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: private, no-store
+
+/field-dc73f833.html
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: private, no-store
+
 /afterglow/afterglow-*.jpg
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

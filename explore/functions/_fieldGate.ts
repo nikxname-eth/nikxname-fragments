@@ -1,5 +1,10 @@
 /** Obscured private hang. `/field` alone is a dead address. */
-const FIELD_PATH = '/field-3c09b1d6';
+const FIELD_PATH = '/field-dc73f833';
+const RETIRED_PATHS = ['/field-3c09b1d6', '/field-74d78464'];
+
+function isRetiredField(path: string): boolean {
+  return RETIRED_PATHS.some((door) => path === door || path === `${door}.html`);
+}
 
 type FieldEnv = { FIELD_KEY?: string };
 
@@ -25,7 +30,7 @@ function fieldMiss(): Response {
 export function gateField(request: Request, env: FieldEnv | undefined): Response | null {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/$/, '') || '/';
-  if (path === '/field' || path === '/field.html') return fieldMiss();
+  if (path === '/field' || path === '/field.html' || isRetiredField(path)) return fieldMiss();
   if (path !== FIELD_PATH && path !== `${FIELD_PATH}.html`) return null;
   const key = env?.FIELD_KEY;
   if (!key) return fieldMiss();

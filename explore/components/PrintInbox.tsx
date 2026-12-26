@@ -80,13 +80,32 @@ function receivedLabel(iso: string | undefined): string {
   return new Date(at).toLocaleString();
 }
 
+type InquiryItem = {
+  id: string;
+  name?: string;
+  email?: string;
+  subject?: string;
+  note?: string;
+  createdAt?: string;
+  isNew?: boolean;
+};
+
+function inquiryEmail(value: string | undefined): string {
+  const email = (value || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return '';
+  return email;
+}
+
 export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLElement | null }) {
   const [rows, setRows] = useState<InboxRow[] | null>(null);
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<'requests' | 'market'>('requests');
+  const [tab, setTab] = useState<'requests' | 'market' | 'inquiries'>('requests');
   const [market, setMarket] = useState<MarketItem[] | null>(null);
   const [marketNew, setMarketNew] = useState(0);
   const [marketError, setMarketError] = useState(false);
+  const [inquiries, setInquiries] = useState<InquiryItem[] | null>(null);
+  const [inquiryNew, setInquiryNew] = useState(0);
+  const [inquiryError, setInquiryError] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -95,6 +114,8 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
   const readSent = useRef(new Set<string>());
   const seenGen = useRef(0);
   const loadGen = useRef(0);
+  const inquirySeen = useRef(0);
+  const inquiryLoad = useRef(0);
 
   const markRead = (list: InboxRow[]) => {
     if (!openRef.current) return;
@@ -163,11 +184,34 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
           if (!stop && gen === loadGen.current) setMarketError(true);
         });
     };
+    const loadInquiries = () => {
+      const path = location.pathname;
+      const gen = ++inquiryLoad.current;
+      const seenAtStart = inquirySeen.current;
+      void fetch('/api/field-inquiries', { headers: { 'X-Field-Path': path }, cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error('inquiries'))))
+        .then((data: { ok?: boolean; items?: InquiryItem[]; newCount?: number }) => {
+          if (stop || gen !== inquiryLoad.current) return;
+          if (!data?.ok || !Array.isArray(data.items)) {
+            setInquiryError(true);
+            return;
+          }
+          const opened = inquirySeen.current !== seenAtStart;
+          setInquiries(data.items);
+          setInquiryError(false);
+          if (!opened) setInquiryNew(typeof data.newCount === 'number' ? data.newCount : 0);
+        })
+        .catch(() => {
+          if (!stop && gen === inquiryLoad.current) setInquiryError(true);
+        });
+    };
     load();
     loadMarket();
+    loadInquiries();
     const onFocus = () => {
       load();
       loadMarket();
+      loadInquiries();
     };
     window.addEventListener('focus', onFocus);
     return () => {
@@ -207,7 +251,7 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
   }, [open]);
 
   const fresh = (rows || []).filter((row) => row.status === 'new' || row.status === 'pending').length;
-  const badge = fresh + marketNew;
+  const badge = fresh + marketNew + inquiryNew;
 
   const openPanel = () => {
     openRef.current = true;
@@ -229,6 +273,19 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
     seenGen.current += 1;
     setMarketNew(0);
     void fetch('/api/field-market', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Field-Path': location.pathname },
+      body: JSON.stringify({ seen: true }),
+    }).catch(() => {
+      /* The list stays. The next open can mark it seen. */
+    });
+  };
+
+  const openInquiries = () => {
+    setTab('inquiries');
+    inquirySeen.current += 1;
+    setInquiryNew(0);
+    void fetch('/api/field-inquiries', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Field-Path': location.pathname },
       body: JSON.stringify({ seen: true }),
@@ -295,6 +352,15 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
               >
                 Market
               </button>
+              <button
+                type="button"
+                role="tab"
+                className={tab === 'inquiries' ? 'ex-print-tab is-on' : 'ex-print-tab'}
+                aria-selected={tab === 'inquiries'}
+                onClick={openInquiries}
+              >
+                Inquiries
+              </button>
             </div>
             <button
               ref={closeRef}
@@ -336,6 +402,32 @@ export function PrintInbox({ works, slot }: { works: ExploreWork[]; slot: HTMLEl
                       </a>
                     </p>
                   ) : null}
+                </article>
+              );
+            })}
+          </div>
+          ) : tab === 'inquiries' ? (
+          <div className="ex-print-list">
+            {inquiryError ? <p className="ex-theatre-statement-body">Inquiries could not be read just now.</p> : null}
+            {!inquiryError && inquiries && inquiries.length === 0 ? (
+              <p className="ex-theatre-statement-body">No inquiries yet.</p>
+            ) : null}
+            {!inquiryError && inquiries?.map((item) => {
+              const email = inquiryEmail(item.email);
+              return (
+                <article className="ex-print-row" key={item.id}>
+                  <h2 className="ex-theatre-panel-title">{item.name || ''}</h2>
+                  {item.subject ? <p className="ex-theatre-panel-meta-line">{item.subject}</p> : null}
+                  {email ? (
+                    <p className="ex-theatre-panel-meta-line">
+                      <a href={`mailto:${email}`}>{email}</a>
+                    </p>
+                  ) : null}
+                  <p className="ex-theatre-panel-meta-line">
+                    {receivedLabel(item.createdAt)}
+                    {item.isNew ? ' · New' : ''}
+                  </p>
+                  <p className="ex-print-note">{item.note || ''}</p>
                 </article>
               );
             })}

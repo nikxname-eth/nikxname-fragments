@@ -126,7 +126,17 @@ export const onRequest = async (context: {
   const namedGarden = rewriteGardenName(context.request);
   if (namedGarden) return context.next(namedGarden);
   const fieldPage = rewriteField(context.request);
-  if (fieldPage) return context.next(fieldPage);
+  if (fieldPage) {
+    const response = await context.next(fieldPage);
+    const headers = new Headers(response.headers);
+    headers.set('Cache-Control', 'private, no-store');
+    headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
 
   const url = new URL(context.request.url);
   const host = url.hostname.replace(/^www\./, '');

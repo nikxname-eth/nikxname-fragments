@@ -235,6 +235,10 @@ export default function WhoPage() {
           </blockquote>
         </section>
 
+        <p className="ex-who-inquiry">
+          Galleries, press, or private notes.. <a href="/inquiries">Inquiries</a>
+        </p>
+
         <footer className="ex-footer">
           <span className="ex-footer-copy">© 2026 Nikxname · Who</span>
           <div className="ex-footer-links">
@@ -247,6 +251,7 @@ export default function WhoPage() {
             >
               X
             </a>
+            <a href="/inquiries">Inquiries</a>
             <CollectorFold />
           </div>
         </footer>

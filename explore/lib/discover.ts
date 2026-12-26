@@ -114,6 +114,7 @@ export function publicExploreUrls(): DiscoverUrl[] {
   const pages: DiscoverUrl[] = [
     { loc: `${EXPLORE_ORIGIN}/`, title: 'Explore' },
     { loc: `${EXPLORE_ORIGIN}/who`, title: 'Who' },
+    { loc: `${EXPLORE_ORIGIN}/inquiries`, title: 'Inquiries' },
     { loc: `${EXPLORE_ORIGIN}/garden`, title: 'Garden' },
     { loc: `${EXPLORE_ORIGIN}/collectors`, title: 'Collectors' },
     { loc: `${EXPLORE_ORIGIN}/marche`, title: 'Marché' },
@@ -288,6 +289,7 @@ export function llmsText(urls: DiscoverUrl[]): string {
     `- House: ${LIVE_SITE}`,
     `- Theatre: ${EXPLORE_ORIGIN}/`,
     `- Who: ${EXPLORE_ORIGIN}/who`,
+    `- Inquiries: ${EXPLORE_ORIGIN}/inquiries`,
     `- Garden: ${EXPLORE_ORIGIN}/garden`,
     `- Collectors: ${EXPLORE_ORIGIN}/collectors`,
     `- Marché: ${EXPLORE_ORIGIN}/marche`,

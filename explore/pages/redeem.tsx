@@ -503,6 +503,7 @@ export default function RedeemPage() {
             >
               X
             </a>
+            <a href="/inquiries">Inquiries</a>
             <CollectorFold />
           </div>
         </footer>

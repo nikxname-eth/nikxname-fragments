@@ -537,6 +537,7 @@ export default function MarketPage() {
             >
               X
             </a>
+            <a href="/inquiries">Inquiries</a>
             <CollectorFold />
           </div>
         </footer>

@@ -790,6 +790,7 @@ export default function ExploreHome() {
             >
               X
             </a>
+            <a href="/inquiries">Inquiries</a>
             <CollectorFold />
           </div>
         </footer>

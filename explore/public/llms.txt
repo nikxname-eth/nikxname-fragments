@@ -6,6 +6,7 @@
 - House: https://nikxart.xyz
 - Theatre: https://explore.nikxart.xyz/
 - Who: https://explore.nikxart.xyz/who
+- Inquiries: https://explore.nikxart.xyz/inquiries
 - Garden: https://explore.nikxart.xyz/garden
 - Collectors: https://explore.nikxart.xyz/collectors
 - Marché: https://explore.nikxart.xyz/marche
