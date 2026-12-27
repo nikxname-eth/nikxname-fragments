@@ -163,6 +163,7 @@ export default function Home() {
             >
               X
             </a>
+            <a href="https://explore.nikxart.xyz/inquiries">Inquiries</a>
             <a href={`${EXPLORE_ORIGIN}/collectors`} aria-label="Open the collectors room">
               Collectors
             </a>
