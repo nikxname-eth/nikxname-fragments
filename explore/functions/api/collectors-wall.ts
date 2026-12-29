@@ -370,8 +370,9 @@ function readOwners(value: unknown): Owner[] {
   const owners: Owner[] = [];
   for (const row of value) {
     if (!row || typeof row !== 'object') continue;
-    const record = row as { address?: unknown; quantity?: unknown; quantity_string?: unknown };
-    const address = typeof record.address === 'string' ? record.address.toLowerCase() : '';
+    const record = row as { address?: unknown; quantity?: unknown; quantity_string?: unknown; owner?: { address?: unknown } };
+    const nested = record.owner && typeof record.owner.address === 'string' ? record.owner.address : '';
+    const address = (typeof record.address === 'string' ? record.address : nested).toLowerCase();
     const quantity = typeof record.quantity === 'number' && Number.isFinite(record.quantity)
       ? record.quantity
       : Number(record.quantity_string);
@@ -578,11 +579,42 @@ async function saveIds(kv: Kv, progress: Progress) {
   progress.idsSaved = true;
 }
 
+function mergeProgress(progress: Progress, saved: Progress) {
+  if (!saved?.listed || !saved.owned) return;
+  for (const contract of CONTRACTS) {
+    const slot = progress.listed[contract.address];
+    const old = saved.listed[contract.address];
+    if (!slot || !old) continue;
+    const seen = new Set(slot.tokens.map((token) => token.id));
+    for (const token of old.tokens || []) {
+      if (!seen.has(token.id)) slot.tokens.push(token);
+    }
+    if (old.done) {
+      slot.done = true;
+      slot.next = null;
+    }
+  }
+  for (const [key, row] of Object.entries(saved.owned)) {
+    const mine = progress.owned[key];
+    if (!mine || (row.done && !mine.done)) progress.owned[key] = row;
+  }
+  if (saved.batchSize && saved.batchSize < progress.batchSize) progress.batchSize = saved.batchSize;
+  if (saved.idsSaved) progress.idsSaved = true;
+  if (saved.startedAt && saved.startedAt < progress.startedAt) progress.startedAt = saved.startedAt;
+}
+
+async function putProgress(kv: Kv, progress: Progress) {
+  const saved = await readJson<Progress>(kv, PROGRESS_KEY);
+  if (saved) mergeProgress(progress, saved);
+  progress.busyUntil = 0;
+  await kv.put(PROGRESS_KEY, JSON.stringify(progress));
+}
+
 async function advance(kv: Kv, key: string, progress: Progress): Promise<Progress> {
   if (progress.finishedEmpty) return progress;
-  if (progress.busyUntil && progress.busyUntil > Date.now()) return progress;
-  progress.busyUntil = Date.now() + 55_000;
-  await kv.put(PROGRESS_KEY, JSON.stringify(progress));
+  const latest = await readJson<Progress>(kv, PROGRESS_KEY);
+  if (latest) mergeProgress(progress, latest);
+  progress.busyUntil = 0;
   let calls = 0;
   let pause = false;
   let finished = false;
@@ -592,7 +624,6 @@ async function advance(kv: Kv, key: string, progress: Progress): Promise<Progres
       if (!jobs.length) break;
       calls += jobs.length;
       progress.attempted = true;
-      progress.busyUntil = Date.now() + 55_000;
       const results = await Promise.all(jobs.map(async (job) => ({ job, outcome: await job.run() })));
       for (const { job, outcome } of results) {
         if (outcome.status != null) progress.httpStatus = outcome.status;
@@ -619,7 +650,7 @@ async function advance(kv: Kv, key: string, progress: Progress): Promise<Progres
         }
       }
       await saveIds(kv, progress);
-      await kv.put(PROGRESS_KEY, JSON.stringify(progress));
+      await putProgress(kv, progress);
       if (pause) return progress;
     }
     if (!refreshComplete(progress)) return progress;
@@ -632,7 +663,7 @@ async function advance(kv: Kv, key: string, progress: Progress): Promise<Progres
     if (!collectors.length) {
       progress.finishedEmpty = true;
       progress.errorName = progress.errorName || 'Empty';
-      await kv.put(PROGRESS_KEY, JSON.stringify(progress));
+      await putProgress(kv, progress);
       return progress;
     }
     const snapshot: Snapshot = {
@@ -654,8 +685,8 @@ async function advance(kv: Kv, key: string, progress: Progress): Promise<Progres
     return progress;
   } finally {
     if (!finished) {
-      progress.busyUntil = 0;
-      await kv.put(PROGRESS_KEY, JSON.stringify(progress));
+      const snap = await readJson<Snapshot>(kv, SNAPSHOT_KEY);
+      if (!snap?.savedAt || Date.now() - snap.savedAt >= HOUR_MS) await putProgress(kv, progress);
     }
   }
 }
